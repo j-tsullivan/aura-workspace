@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T04:35:56Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "The first unit tests pass",
+  "text": "All 6 tests passed in Joe's dev game.",
+  "shots": []
+}

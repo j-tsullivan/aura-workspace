@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T04:22:52Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "The game project builds",
+  "text": "The code project is set up with pinned tools, so every builder's agents get identical versions. It builds into a place file. The first unit tests are written.",
+  "shots": []
+}

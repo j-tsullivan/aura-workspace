@@ -1,0 +1,7 @@
+{
+  "number": 1,
+  "name": "Design",
+  "goal": "The game's name, art direction, three classes, the level 1-10 zone, its dungeon, the rarity and aura ladder, and the town.",
+  "exit": "Every builder approves the design.",
+  "done": false
+}

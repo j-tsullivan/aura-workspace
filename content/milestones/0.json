@@ -1,0 +1,7 @@
+{
+  "number": 0,
+  "name": "Shared workspace",
+  "goal": "A shared repo, synced code, and a dev game each, so every builder's agents can work without getting in each other's way.",
+  "exit": "Each builder's agent edits a script, syncs it and playtests it in their own game, and the shared dev game is unchanged.",
+  "done": false
+}

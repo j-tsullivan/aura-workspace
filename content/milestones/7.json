@@ -1,0 +1,7 @@
+{
+  "number": 7,
+  "name": "Review and private test",
+  "goal": "A full code review, then a private test with friends.",
+  "exit": "No serious problems left open, and nobody loses an item.",
+  "done": false
+}

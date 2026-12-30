@@ -1,0 +1,7 @@
+{
+  "number": 8,
+  "name": "Launch",
+  "goal": "The level-10 release goes public, in stages.",
+  "exit": "The game is public.",
+  "done": false
+}

@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T04:13:04Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "The plan is written down",
+  "text": "The first release is a town, a level 1-10 zone and one short dungeon. Every gear drop rolls a rarity and a visible aura, so rare loot glows on the player.\n\nNine milestones lead from here to launch.",
+  "shots": []
+}

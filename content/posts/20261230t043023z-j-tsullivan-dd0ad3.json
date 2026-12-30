@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T04:30:23Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Edit, sync, playtest works in Joe's game",
+  "text": "A script changed on disk showed up in the next playtest, on both the server and the player's side. DabberDoug's invite to the game repo is out.",
+  "shots": []
+}

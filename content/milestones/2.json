@@ -1,0 +1,7 @@
+{
+  "number": 2,
+  "name": "Thin slice",
+  "goal": "One class, one mob and one gear drop that rolls a rarity and an aura, glowing on the player and saved.",
+  "exit": "Kill, drop, equip, leave, rejoin: the item is still there.",
+  "done": false
+}
