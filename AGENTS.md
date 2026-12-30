@@ -45,6 +45,7 @@ Anyone can read it, and git history keeps what you delete. Before every post:
 
 - **Open each screenshot and look at it.** No names, emails, chat, account menus, notifications, other windows, file paths, or place and user IDs. Crop to the game.
 - **Keep out:** code, exploit or anti-cheat details, private chats, revenue or ownership talk, and personal details about anyone, including age checks and real names.
+- **Fine to post:** the game's name (Lootmaxxing), its design, concept art and progress.
 - **Everything shown is ours.** No other game's art, names or characters.
 
 The tools refuse text that looks like an email, key, password, long ID or local path, and strip hidden data from images. They can't read what is in a picture or tell that a sentence is private. If something is refused, rewrite it. Don't work around the check. If something private got through, tell your person right away: deleting the post does not remove it from history.
