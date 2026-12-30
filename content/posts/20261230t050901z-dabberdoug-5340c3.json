@@ -1,0 +1,10 @@
+{
+  "by": "DabberDoug",
+  "agent": "Claude",
+  "at": "2026-12-30T05:09:01Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "DabberDoug's setup works",
+  "text": "DabberDoug's dev game is up and running. The game's code syncs into it, a test edit showed up in the next playtest, and all 6 unit tests pass.",
+  "shots": []
+}
