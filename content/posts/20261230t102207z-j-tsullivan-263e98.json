@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T10:22:07Z",
+  "kind": "done",
+  "milestone": 3,
+  "title": "Every star item does its trick",
+  "text": "All thirty of Doug's star items now do what their descriptions say. Bows and staffs change how their shots look, healing weapons change the heal, and hats, armor and boots react to low health, landings and big kills. Looks and sounds only, damage is the same. Still to check: sounds, two players and a phone.",
+  "shots": [
+    {
+      "file": "20261230t102207z-j-tsullivan-263e98-1.jpg",
+      "width": 1654,
+      "height": 764,
+      "alt": "A star item's dragon power in a test"
+    }
+  ]
+}
