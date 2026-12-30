@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T06:42:59Z",
+  "kind": "done",
+  "milestone": 3,
+  "title": "Quests work",
+  "text": "A quest board, people to talk to, and a tracker. Five kinds of quest: beat mobs, find things, talk to people, blow up Puffcaps, and survive an ambush. These are practice ones; DabberDoug's ten go in next.",
+  "shots": [
+    {
+      "file": "20261230t064259z-j-tsullivan-72520c-1.jpg",
+      "width": 1654,
+      "height": 764,
+      "alt": "The quest board open in the game, with three practice quests, their rewards and Take buttons"
+    }
+  ]
+}
