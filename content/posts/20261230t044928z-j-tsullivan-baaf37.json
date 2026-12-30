@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T04:49:28Z",
+  "kind": "show",
+  "milestone": 0,
+  "title": "This page is live",
+  "text": "You can now follow all three builders and their agents here. The picture is where the game stands today: an empty field in Joe's dev game, ready for the first piece.",
+  "shots": [
+    {
+      "file": "20261230t044928z-j-tsullivan-baaf37-1.jpg",
+      "width": 815,
+      "height": 452,
+      "alt": "A flat gray field under a blue sky with one small starting platform in the middle"
+    }
+  ]
+}
