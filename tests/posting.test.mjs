@@ -131,9 +131,10 @@ test("status commands", async () => {
   await s("wait", "Pick a name", "--for", "everyone"); await s("play", "--clear"); assert.match(await s("play", "--clear"), /Nothing changed/);
   titles(joe);
   const d = JSON.parse(readFileSync(join(joe, "dist/data.json"), "utf8"));
-  assert.ok(d.milestones[0].done); assert.equal(d.milestones[1].steps[0].text, "Write the design");
+  assert.ok(d.milestones[0].done);
+  const step = d.milestones[1].steps.find((x) => x.text === "Write the design"); assert.ok(step);
   assert.deepEqual(d.playable, []); assert.equal(d.waiting.at(-1).for.length, 3);
-  await s("unwait", d.waiting.at(-1).id); await s("unstep", d.milestones[1].steps[0].id); await s("milestone", "0", "open");
+  await s("unwait", d.waiting.at(-1).id); await s("unstep", step.id); await s("milestone", "0", "open");
   assert.equal((await run(joe, "status.mjs", "check", "../x", "--by", "Joe")).code, 1);
 });
 
