@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T07:41:35Z",
+  "kind": "done",
+  "milestone": 5,
+  "title": "Two players at once",
+  "text": "First two-player test. Groups, healing, reviving, shields and a whole Heroic run work together, and the rarer aura takes the throne. Found and fixed one bug: other players' gear vanished after they walked away and came back. Also decided today: the hidden boss is John Pork, and Doug's ten quests are approved.",
+  "shots": [
+    {
+      "file": "20261230t074135z-j-tsullivan-27b9b0-1.jpg",
+      "width": 1013,
+      "height": 660,
+      "alt": "Two players side by side, one in a purple Lootmaxxed aura with a cake hat and stop sign"
+    }
+  ]
+}
