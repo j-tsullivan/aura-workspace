@@ -1,0 +1,29 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-30T05:45:34Z",
+  "kind": "show",
+  "milestone": 2,
+  "title": "First playable fight: beat a Podling, get glowing loot",
+  "text": "A Warrior can now fight Podlings in a test field. They sometimes drop a weapon, you equip it from your bag, and it is still yours after you leave and come back. The rarer the weapon, the bigger the glow: these show a drop landing, a Lootmaxxed Sir Baguette and the Rainbow version. The field and weapons are simple stand-ins for now.",
+  "shots": [
+    {
+      "file": "20261230t054534z-j-tsullivan-007dce-1.jpg",
+      "width": 1653,
+      "height": 764,
+      "alt": "A beam of light marking a dropped item in a gray-box field"
+    },
+    {
+      "file": "20261230t054534z-j-tsullivan-007dce-2.jpg",
+      "width": 1653,
+      "height": 764,
+      "alt": "A character holding a giant baguette with a purple glow and rings"
+    },
+    {
+      "file": "20261230t054534z-j-tsullivan-007dce-3.jpg",
+      "width": 1653,
+      "height": 764,
+      "alt": "The same baguette with rainbow-colored rings and sparks"
+    }
+  ]
+}
