@@ -1,7 +1,7 @@
 {
   "number": 3,
   "name": "Core RPG",
-  "goal": "Combat for three classes, levels 1-10, inventory, bite-size quests and a zone full of mobs.",
+  "goal": "Combat for five classes, levels 1-10, inventory, bite-size quests and a zone full of mobs.",
   "exit": "Level 1 to 10 can be played solo from start to finish.",
   "done": false
 }
