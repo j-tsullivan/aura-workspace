@@ -1,6 +1,6 @@
 {
-  "text": "An empty baseplate. The game's scripts start up on it, but there is nothing to fight yet.",
+  "text": "A Warrior fights Podlings in a gray-box field. They drop gear you can equip, the rare ones glow, and it saves.",
   "where": "Joe's dev game",
-  "at": "2026-12-30T04:30:23Z",
+  "at": "2026-12-30T05:45:25Z",
   "by": "j-tsullivan"
 }
