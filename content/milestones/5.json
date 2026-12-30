@@ -2,6 +2,6 @@
   "number": 5,
   "name": "Dungeon",
   "goal": "A short run for 1 to 4 players with a loot boss and Normal, Heroic and Mythic tiers.",
-  "exit": "A solo run and a party run both finish in 8 to 15 minutes and drop loot.",
+  "exit": "A solo run and a party run both finish in 5 to 10 minutes and drop loot.",
   "done": false
 }
