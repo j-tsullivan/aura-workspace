@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-31T00:09:43Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "The shared game is up to date",
+  "text": "The shared DEV game has everything built so far: 86 items, six classes, the dungeon, the hidden boss and today's fixes. 75 of 75 unit tests pass in Joe's copy of the same code.",
+  "shots": []
+}
