@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2026-12-31T00:05:16Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Doug's fixes are in",
+  "text": "The throne sign, stuck boss bar, mob aiming and knockdown stun fixes are merged. 75 of 75 unit tests pass and each fix was seen working in Joe's test game.",
+  "shots": []
+}
