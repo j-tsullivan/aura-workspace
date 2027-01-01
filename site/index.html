@@ -4,59 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Aura workspace</title>
+<title>Lootmaxxing - Build journal</title>
 <meta name="description" content="A small team, their AI agents, and one game with glowing loot. Follow the build here.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.svg?v=__V__" type="image/svg+xml">
 <link rel="preload" href="grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=__V__">
-<script src="theme.js?v=__V__"></script>
+
 <script type="application/json" id="data">__DATA__</script>
-<script src="app.js?v=__V__" defer></script>
+<script type="module" src="app.js?v=__V__"></script>
 </head>
 <body>
 <a class="skip" href="#timeline">Skip to the timeline</a>
-<header class="top">
-  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#sigil"/></svg>Aura workspace</h1>
-  <p class="sync" id="sync"></p>
-  <button type="button" class="quiet" id="theme"></button>
+<header>
+  <h1><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M2 7l10 9L20 1l8 15L38 7l-5 20H7zm6 23h24v3H8Z"/><path fill="#151612" d="M20 12l4 7-4 6-4-6Z"/></svg>Lootmaxxing</h1>
+  <nav><a href="#party">Party</a><a href="#road">Milestones</a><a href="#timeline">Build log</a></nav>
+  <p id="sync"></p>
 </header>
-
 <main>
-  <noscript><p class="empty">This page needs JavaScript to show the posts.</p></noscript>
-
-  <section class="path" aria-labelledby="path-title">
-    <div class="path-head">
-      <h2 id="path-title">The path to level 10</h2>
-      <p id="summary"></p>
-    </div>
-    <div class="orbs" id="orbs" role="tablist" aria-label="Milestones"></div>
-  </section>
-
-  <div class="main">
-    <section class="stone" id="stone" role="tabpanel" tabindex="0"></section>
-    <div class="side">
-      <section aria-labelledby="crew-title">
-        <h2 id="crew-title">Working on now</h2>
-        <div id="crew"></div>
-      </section>
-      <section aria-labelledby="wait-title" id="waiting">
-        <h2 id="wait-title">Waiting on a person</h2>
-        <div id="wait"></div>
-      </section>
-      <section aria-labelledby="play-title">
-        <h2 id="play-title">Playable now</h2>
-        <div id="play"></div>
+  <noscript>Enable JavaScript to read the journal.</noscript>
+  <section id="hero" aria-label="Recent screenshots"></section>
+  <div class="spread">
+    <div>
+      <section id="available"><h2>Playable now</h2><div id="play"></div></section>
+      <section id="road">
+        <h2>Road to level 10</h2><p id="summary"></p>
+        <div id="orbs" role="tablist" aria-label="Milestones"></div>
+        <div id="stone" role="tabpanel" tabindex="0"></div>
       </section>
     </div>
-    <section class="log" id="timeline" aria-labelledby="log-title" tabindex="-1">
-      <div class="log-head">
-        <h2 id="log-title">What happened</h2>
-        <div class="filters" id="filters"></div>
-      </div>
-      <div id="posts"></div>
-    </section>
+    <aside>
+      <section id="party"><h2>The party</h2><div id="crew"></div></section>
+      <section id="waiting"><h2>Waiting on a person</h2><div id="wait"></div></section>
+    </aside>
   </div>
+  <section id="timeline" tabindex="-1">
+    <h2>Build log</h2><div id="filters"></div><div id="posts"></div>
+  </section>
 </main>
 
 <p class="hidden" id="announce" role="status"></p>
@@ -73,11 +57,4 @@
   </div>
 </dialog>
 
-<svg class="hidden" aria-hidden="true">
-  <symbol id="sigil" viewBox="0 0 32 32">
-    <path class="s1" d="M16 1c1 7 5 8 9 12s5 10 1 14-15 5-20 0-4-12 0-16c3-3 8-3 10-10z"/>
-    <path class="s2" d="M16 11c.6 4 3 5 5 7s2.600 5.600.4 7.800-8.200 2.800-10.800 0-2.200-6.600 0-8.800c1.800-1.800 4.400-2 5.400-6z"/>
-  </symbol>
-</svg>
-</body>
-</html>
+</body></html>
