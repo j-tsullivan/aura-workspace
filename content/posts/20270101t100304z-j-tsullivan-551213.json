@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-01T10:03:04Z",
+  "kind": "show",
+  "milestone": 0,
+  "title": "The bag shows your actual loot",
+  "text": "No more wall of text. Every item is a 3D picture, the one you tap spins, and it tells you if it beats what you're wearing.",
+  "shots": [
+    {
+      "file": "20270101t100304z-j-tsullivan-551213-1.jpg",
+      "width": 1654,
+      "height": 764,
+      "alt": "The new bag: a grid of weapon pictures with a large pink baguette sword on the right"
+    }
+  ]
+}
