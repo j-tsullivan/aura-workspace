@@ -113,7 +113,8 @@ test("private text is refused and leaves nothing behind", async () => {
 test("post text can't break out of the page's data", async () => {
   assert.equal((await postTo(joe, "Joe", "</script><script>x()</script>", "--no-push")).code, 0);
   titles(joe);
-  assert.equal(readFileSync(join(joe, "dist/index.html"), "utf8").match(/<\/script>/g).length, 3);
+  const countScripts = folder => readFileSync(join(joe, folder, "index.html"), "utf8").match(/<\/script>/g).length;
+  assert.equal(countScripts("dist"), countScripts("site"));
 });
 
 test("commits only ever carry noreply addresses", async () => {

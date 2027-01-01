@@ -1,4 +1,4 @@
-"use strict";
+import { activity } from "./activity.js";
 // Every string from a post goes in through textContent or setAttribute. Nothing here parses HTML.
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +45,7 @@ function ago(iso) {
 }
 const when = (iso) => el("time", { datetime: iso, title: new Date(iso).toLocaleString(), "data-ago": true }, ago(iso));
 // Colour and shape come from a builder's place in the list, so a new builder needs no styling.
-const look = (b) => { const i = data.builders.indexOf(b); return `who-${i % 5} shape-${i % 4}`; };
+const look = (b) => `who-${data.builders.indexOf(b) % 5}`;
 const mark = (b) => el("span", { class: `mark ${look(b)}`, "aria-hidden": "true" }, el("span", {}, b.name[0]));
 
 /* ---------- path and milestone ---------- */
@@ -117,12 +117,33 @@ function drawStone(m) {
 
 /* ---------- builders, waiting, playable ---------- */
 
+function drawHero() {
+  const shots = data.posts.flatMap(post => post.shots.map(shot => ({ post, shot })));
+  const hero = $("hero");
+  hero.hidden = !shots.length;
+  if (!shots.length) return;
+  const { post, shot } = shots[0];
+  const open = i => openViewer(shots.map(item => item.shot), i);
+  const frame = ({ shot }, i) => el("button", {
+    class: i ? "thumb" : "cover", "data-key": "photo-" + shot.file,
+    "aria-label": "Enlarge " + shot.alt, onclick: () => open(i),
+  }, el("img", { src: "shots/" + encodeURIComponent(shot.file), alt: shot.alt, fetchpriority: i ? "auto" : "high" }));
+  const title = el("h2");
+  title.textContent = post.title;
+  hero.replaceChildren(frame({ shot }, 0), el("div", { class: "caption" },
+    el("p", { class: "eyebrow" }, "Latest screenshot"), title,
+    el("p", {}, builder(post.by).name, "  \u00b7  ", when(post.at))),
+    el("div", { class: "strip" }, shots.slice(1, 4).map((item, i) => frame(item, i + 1)),
+      el("button", { class: "gallery", onclick: () => open(0), "data-key": "gallery" }, plural(shots.length, "shot"))));
+}
+
 function drawCrew() {
   $("crew").replaceChildren(...data.builders.map((b) => {
     const last = data.posts.find((p) => p.by === b.id);
-    return el("article", { class: `builder ${look(b)}` }, mark(b), el("div", {},
-      el("h3", {}, b.name),
-      b.now ? el("p", { class: "doing" }, b.now.text) : el("p", { class: "doing muted" }, "Nothing set yet. It shows here when their agent starts something."),
+    const status = activity(last?.at);
+    return el("article", { class: `builder ${status} ${look(b)}` }, mark(b), el("div", {},
+      el("h3", {}, b.name, status === "quiet" && el("small", {}, last ? "Gone quiet" : "Lurking")),
+      b.now ? el("p", { class: "doing" }, b.now.text) : el("p", { class: "doing muted" }, "No task posted"),
       el("p", { class: "meta" },
         b.now ? el("span", {}, b.now.agent ? `${b.now.agent}, set ` : "Set ", when(b.now.at)) : null,
         last ? el("span", {}, "Last post ", when(last.at)) : el("span", {}, "No posts yet"))));
@@ -136,7 +157,7 @@ function drawSide() {
       el("p", { class: "meta" },
         el("span", { class: "marks" }, w.for.map((id) => mark(builder(id))), w.for.length > 1 && w.for.length === data.builders.length ? "Everyone" : w.for.map((id) => builder(id).name).join(", ")),
         el("span", {}, "Since ", when(w.at))))))
-    : el("p", { class: "empty" }, "Nothing. The agents can keep going."));
+    : el("p", { class: "empty" }, "All clear."));
   $("play").replaceChildren(...(data.playable.length
     ? data.playable.map((p) => el("div", { class: "play" }, el("h3", {}, p.where), el("p", {}, p.text), el("p", { class: "meta" }, el("span", {}, "Updated ", when(p.at)))))
     : [el("p", { class: "empty" }, "Nothing to play yet. The first playable piece arrives with the thin slice.")]));
@@ -171,12 +192,14 @@ function card(p) {
   const json = JSON.stringify(p), old = cards.get(p.id);
   if (old?.json === json) return old.node;
   const b = builder(p.by), m = data.milestones.find((x) => x.number === p.milestone);
+  const title = el("h4", { id: `t-${p.id}` }), body = el("p", { class: "text" });
+  title.textContent = p.title;
+  body.textContent = p.text;
   const node = el("article", { class: `post ${p.kind} ${look(b)}`, id: `post-${p.id}`, "aria-labelledby": `t-${p.id}` },
     mark(b),
     el("div", { class: "post-body" },
       el("p", { class: "meta" }, el("b", {}, b.name), p.agent && el("span", {}, `via ${p.agent}`), when(p.at)),
-      el("h4", { id: `t-${p.id}` }, p.title),
-      el("p", { class: "text" }, p.text),
+      title, body,
       p.shots.length ? el("div", { class: `shots n${p.shots.length}` }, p.shots.map((s, i) => el("button", {
         type: "button", class: "shot", "aria-label": `Open screenshot: ${s.alt}`, onclick: () => openViewer(p.shots, i),
       }, el("img", { src: `shots/${encodeURIComponent(s.file)}`, width: s.width, height: s.height, alt: s.alt, loading: "lazy", decoding: "async" })))) : null,
@@ -226,19 +249,6 @@ $("viewer").addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") showView(view + 1);
 });
 
-/* ---------- theme ---------- */
-
-const dark = matchMedia("(prefers-color-scheme: dark)");
-const isDark = () => (document.documentElement.dataset.theme ?? (dark.matches ? "dark" : "light")) === "dark";
-function drawTheme() { $("theme").textContent = isDark() ? "Light mode" : "Dark mode"; }
-$("theme").onclick = () => {
-  const next = isDark() ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("aura-theme", next); } catch { /* not saved, still applied */ }
-  drawTheme();
-};
-dark.addEventListener("change", drawTheme);
-
 /* ---------- staying current ---------- */
 
 function keepFocus(draw) {
@@ -254,15 +264,18 @@ function drawAll() {
   const anchor = [...document.querySelectorAll(".post")].find((n) => n.getBoundingClientRect().bottom > 0);
   const reading = anchor && anchor.getBoundingClientRect().top < innerHeight / 2 && scrollY > 0;
   const before = anchor?.getBoundingClientRect().top;
-  keepFocus(() => { drawPath(); drawCrew(); drawSide(); drawFilters(); drawPosts(); });
+  keepFocus(() => { drawHero(); drawPath(); drawSide(); drawFilters(); drawPosts(); });
   if (reading && anchor.isConnected) scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: "instant" });
   drawSync();
 }
 function drawSync() {
   $("sync").classList.toggle("off", misses > 2);
-  $("sync").replaceChildren(...(misses > 2 ? ["Can't check for new posts. Still trying."] : ["Live. Page built ", when(data.builtAt)]));
+  $("sync").replaceChildren(...(misses > 2 ? ["Can't check for new posts. Still trying."] : ["Live"]));
 }
-function tick() { for (const t of document.querySelectorAll("[data-ago]")) t.textContent = ago(t.dateTime); }
+function tick() {
+  drawCrew();
+  for (const t of document.querySelectorAll("[data-ago]")) t.textContent = ago(t.dateTime);
+}
 
 async function check() {
   try {
@@ -285,7 +298,7 @@ async function check() {
       for (const p of fresh) cards.get(p.id)?.node.classList.add("fresh");
       if (fresh.length) {
         $("announce").textContent = `${plural(fresh.length, "new post")}: ${fresh[0].title}`;
-        if (document.hidden) document.title = `(${unseen += fresh.length}) Aura workspace`;
+        if (document.hidden) document.title = `(${unseen += fresh.length}) Lootmaxxing - Build journal`;
       }
     }
   } catch { misses++; }
@@ -296,10 +309,11 @@ setInterval(check, 45_000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   unseen = 0;
-  document.title = "Aura workspace";
+  document.title = "Lootmaxxing - Build journal";
   check();
 });
 
-drawTheme();
+
 drawAll();
+drawCrew();
 check();
