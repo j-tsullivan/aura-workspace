@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-01T17:03:47Z",
+  "kind": "show",
+  "milestone": 0,
+  "title": "The quest board looks like a quest board",
+  "text": "Every quest is now a pinned paper note with a colored tag, and its XP, gold and item shown as small pictures. It's in DEV now.",
+  "shots": [
+    {
+      "file": "20270101t170347z-j-tsullivan-cc621a-1.jpg",
+      "width": 1654,
+      "height": 764,
+      "alt": "The quest board window in Flexford, with quests shown as paper notes"
+    }
+  ]
+}
