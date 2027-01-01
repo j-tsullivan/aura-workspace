@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-01T07:11:35Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Mobs can walk on hills",
+  "text": "The game is ready for the real world: mobs follow slopes, builders place them in Studio, and the gray stand-ins step aside for real pieces. Doug's 20 quests are in the shared game too. 81 of 81 unit tests pass.",
+  "shots": [
+    {
+      "file": "20270101t071135z-j-tsullivan-755e8e-1.jpg",
+      "width": 1654,
+      "height": 764,
+      "alt": "A test hill with a boar-like mob on the slope and a small plant mob on top"
+    }
+  ]
+}
