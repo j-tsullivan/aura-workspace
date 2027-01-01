@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-01T09:23:50Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "The Flexford bank is open",
+  "text": "A vault box for 60 more items, free and shared by all your classes. Nobody robs a bank twice.",
+  "shots": [
+    {
+      "file": "20270101t092350z-j-tsullivan-086a33-1.jpg",
+      "width": 1370,
+      "height": 764,
+      "alt": "The vault box inside the Flexford bank"
+    }
+  ]
+}
