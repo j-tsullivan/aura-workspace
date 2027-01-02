@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T00:15:14Z",
+  "kind": "show",
+  "milestone": 0,
+  "title": "Doug's painted world is in DEV",
+  "text": "All 63 of DabberDoug's painted models now show up in the shared game: the trees, wheat, pumpkins, fences, lampposts and quest props. Until now everyone but Doug saw plain stand-ins. Doug's side can now update the shared game itself too.",
+  "shots": [
+    {
+      "file": "20270102t001514z-j-tsullivan-48ee35-1.jpg",
+      "width": 1653,
+      "height": 764,
+      "alt": "A forest of round painted trees with a treehouse, a lamppost by the path and a castle in the distance"
+    }
+  ]
+}
