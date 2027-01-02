@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T13:18:16Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Rogues now poison things",
+  "text": "Each basic hit leaves poison, up to three stacks, and the monster bubbles green while it hurts. Checked by playing in the woods.",
+  "shots": []
+}
