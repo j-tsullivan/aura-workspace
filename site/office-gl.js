@@ -18,13 +18,13 @@ void main(){
   vec3 n = normalize(wn), k = col;
   if (surf == 4) { o = vec4(col, 1.); return; }
   float light = .70 + .22 * (n.y * .5 + .5) + .13 * max(dot(n, normalize(vec3(.45, .55, .7))), 0.) + .05 * max(dot(n, normalize(vec3(-.8, .2, .3))), 0.);
-  if (surf == 1) { float fade = clamp(1. - away / 9., 0., 1.); k *= 1. + (hash(floor(wp.xz * 70.)) - .5) * .17 * fade; vec2 q = floor(wp.xz / .6); k *= .985 + .03 * mod(q.x + q.y, 2.); light = .97; }
-  if (surf == 2) { k *= 1. - .13 * line(wp.xz / .9, .004); k *= .985 + .03 * hash(floor(wp.xz / .9)); light = .97; }
-  if (surf == 3) { k *= 1. - .17 * line(wp.xz / vec2(1.2, .6), .012); light = .97; }
+  if (surf == 1) { float fade = clamp(1. - away / 9., 0., 1.); k *= 1. + (hash(floor(wp.xz * 70.)) - .5) * .17 * fade; vec2 q = floor(wp.xz / vec2(.5, 1.)), r = fract(wp.xz / vec2(.5, 1.)); float tile = hash(q + 3.), dir = step(.5, hash(q + 9.)); k *= .8 + .36 * tile; float rib = mix(r.x * 9., r.y * 18., dir); k *= 1. + .1 * fade * (step(.5, fract(rib)) - .5); k = mix(k, vec3(.25, .42, .5), step(.86, tile) * .4); light = .97; }
+  if (surf == 2) { float row = floor(wp.z / .17); vec2 v = vec2(wp.x / 1.5 + hash(vec2(row, 4.)), wp.z / .17); k *= .84 + .3 * hash(floor(v)); k *= 1. + .07 * sin(wp.z * 210. + sin(wp.x * 5. + row) * 3.) * clamp(1. - away / 6., 0., 1.); k *= 1. - .35 * line(v, .012); light = .97; }
+  if (surf == 3) { float rib = abs(fract(wp.x / .34) - .5) * 2., far = clamp(1. - away / 16., 0., 1.); k *= 1. + (smoothstep(.35, .5, rib) - .5) * .5 * far; light = .9; }
   // Corners and the foot of a wall sit a little darker, the way they do in a real room.
-  if (surf == 8) light *= mix(.87, 1., smoothstep(0., .8, wp.y)) * mix(.93, 1., smoothstep(2.8, 2.2, wp.y));
+  if (surf == 8) light *= mix(.87, 1., smoothstep(0., .8, wp.y)) * mix(.93, 1., smoothstep(3.3, 2.5, wp.y));
   k *= light;
-  o = vec4(mix(vec3(.90, .93, .97), k, exp(-away * .011)), 1.);
+  o = vec4(mix(vec3(.23, .27, .32), k, exp(-away * .011)), 1.);
 }`;
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -114,7 +114,7 @@ export function painter(canvas) {
     },
     forget(t) { gl.deleteTexture(t); },
     start(w, h, eye, yaw, pitch, lens) {
-      gl.viewport(0, 0, w, h); gl.clearColor(0.9, 0.93, 0.97, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0, 0, w, h); gl.clearColor(0.23, 0.27, 0.32, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const f = 1 / Math.tan(lens / 2), near = 0.08, far = 90, p = new Float32Array([f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
       gl.uniformMatrix4fv(view, false, times(p, times(turnX(-pitch), times(turnY(yaw), shift(-eye[0], -eye[1], -eye[2])))));
     },

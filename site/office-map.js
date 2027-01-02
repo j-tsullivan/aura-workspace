@@ -1,6 +1,6 @@
 // The office as a place, in metres: where rooms, walls and desks stand, and how to get around them.
 // x runs along the corridor, y from the back wall towards the windows. No drawing here, so it can be tested.
-export const TILE = 0.2, HIGH = 2.8, DESK = { w: 1.8, d: 0.8, cellW: 2.7, cellD: 3.3 };
+export const TILE = 0.2, HIGH = 3.3, DESK = { w: 1.8, d: 0.8, cellW: 3.05, cellD: 3.3 };
 const WALL = 0.16, DOOR = 1.8, HALL = 5.4, AISLE = 1.5, FOOT = 0.25, SPARE = 0.05;
 
 /** rooms: [{ id, desks: [...] }]. Every room gets at least one desk spot, so an empty room is still a room. */
@@ -22,7 +22,7 @@ export function layout(rooms) {
     const wide = Math.min(p.n, p.cols);
     for (let n = 0; n < p.n; n++) {
       const row = Math.floor(n / p.cols), cx = mid + (n % p.cols - (wide - 1) / 2) * DESK.cellW, y = 0.4 + row * DESK.cellD;
-      solids.push({ x: cx - DESK.w / 2, y: y - 0.1, w: DESK.w, h: DESK.d + 0.1 }, { x: cx - 0.28, y: y + 0.95, w: 0.56, h: 0.5 });
+      solids.push({ x: cx - 1.08, y: y - 0.1, w: 2.16, h: DESK.d + 0.25 }, { x: cx - 0.28, y: y + 0.95, w: 0.56, h: 0.5 });
       spots.push({ room: i, n, row, x: cx, y, front: { x: cx + 0.72, y: y + 1.72 }, face: { x: cx - 0.1, y } });
     }
     x += p.w + WALL;

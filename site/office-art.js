@@ -1,72 +1,91 @@
 // Everything the office is made of: building, furniture, people, and the words on signs and screens. All drawn here.
-import { SURFACE, Shape } from "./office-gl.js";
+import { SURFACE, Shape, rgb } from "./office-gl.js";
 import { HIGH } from "./office-map.js";
 
 export const TONES = ["#d9882b", "#2878d8", "#8a55cf", "#2c9a5a", "#d65a34"];
 export const LAMPS = { working: "#2fbf71", waiting: "#ffb020", idle: "#6fa8dc", closed: "#8a94a0", quiet: "#8a94a0" };
-const TRIM = "#26323f", WHITE = "#f3f5f7", DARK = "#1b232c";
+const TRIM = "#232c36", WALL = "#64727f", DARK = "#171d24", WOODS = ["#7a5a3f", "#8f6b4a", "#a37c56", "#6b4f38", "#94734f"];
 const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
 /* ---------- the building ---------- */
+
+/** A straight bar between two points at the same height. */
+function bar(s, [x1, z1], [x2, z2], y, wide, high, hex, surface = 0) {
+  const long = Math.hypot(x2 - x1, z2 - z1), nx = -(z2 - z1) / long * wide / 2, nz = (x2 - x1) / long * wide / 2, k = rgb(hex);
+  const p = [[x1 + nx, z1 + nz], [x2 + nx, z2 + nz], [x2 - nx, z2 - nz], [x1 - nx, z1 - nz]], at = (i, h) => [p[i][0], y + h, p[i][1]];
+  for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); s.quad(at(i, 0), at((i + 1) % 4, 0), at((i + 1) % 4, high), at(i, high), [(b[1] - a[1]) / l, 0, -(b[0] - a[0]) / l], k, surface); }
+  s.quad(at(0, 0), at(1, 0), at(2, 0), at(3, 0), [0, -1, 0], k, surface).quad(at(0, high), at(1, high), at(2, high), at(3, high), [0, 1, 0], k, surface);
+}
+/** A hanging light: a slim dark bar, lit from below, on two wires. */
+function lamp(s, a, b, y = 2.84) {
+  bar(s, a, b, y, 0.11, 0.07, DARK);
+  bar(s, a, b, y - 0.012, 0.08, 0.014, "#fff1d6", SURFACE.glow);
+  for (const t of [0.15, 0.85]) s.box(a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t, 0.008, HIGH - y, 0.008, DARK);
+}
+/** A round air duct with its seams. */
+function duct(s, a, b, r = 0.17) {
+  s.limb(a, b, r, r, "#7f8a95", 14);
+  const long = Math.hypot(...b.map((v, i) => v - a[i])), n = Math.floor(long / 0.9);
+  for (let i = 1; i < n; i++) { const c = a.map((v, k) => v + (b[k] - v) * i / n), d = b.map((v, k) => (v - a[k]) / long * 0.012); s.limb(c.map((v, k) => v - d[k]), c.map((v, k) => v + d[k]), r + 0.008, r + 0.008, "#6a747e", 14); }
+}
 
 /** Returns { solid, clear }: what you can't see through, and the glass and shadows drawn after it. */
 export function building(map, tones) {
   const solid = new Shape(), clear = new Shape(), { w, h, depth, wall } = map;
   const flat = (x, y, z, sx, sz, hex, s) => solid.box(x + sx / 2, y, z + sz / 2, sx, 0.01, sz, hex, s);
   const upright = (r, y, high, hex, s = 0) => solid.box(r.x + r.w / 2, y, r.y + r.h / 2, r.w, high, r.h, hex, s);
-  flat(0, -0.01, depth, w, h - depth, "#d5dbe2", SURFACE.tiles);
-  flat(0, HIGH, 0, w, h, "#eef1f4", SURFACE.ceiling);
+  flat(0, -0.01, depth, w, h - depth, "#8a6a4c", SURFACE.tiles);
+  flat(0, HIGH, 0, w, h, "#3b444e", SURFACE.ceiling);
   const outer = [{ x: 0, y: 0, w, h: wall }, { x: 0, y: 0, w: wall, h }, { x: w - wall, y: 0, w: wall, h }, ...map.sides];
-  for (const r of outer) { upright(r, 0, HIGH, WHITE, SURFACE.wall); solid.box(r.x + r.w / 2, 0, r.y + r.h / 2, r.w + 0.03, 0.1, r.h + 0.03, TRIM); }
+  for (const r of outer) { upright(r, 0, HIGH, WALL, SURFACE.wall); solid.box(r.x + r.w / 2, 0, r.y + r.h / 2, r.w + 0.03, 0.1, r.h + 0.03, TRIM); }
+  // Steel beams under the roof, and a duct down the hall.
+  for (let x = 2; x < w; x += 4.2) solid.box(x, HIGH - 0.16, h / 2, 0.12, 0.16, h, "#2c343d");
+  duct(solid, [0.1, 2.98, depth + 0.95], [w - 0.1, 2.98, depth + 0.95]);
 
   map.rooms.forEach((r, i) => {
     const tone = TONES[tones[i]];
-    flat(r.x, -0.01, 0, r.w, depth, mix("#8496ab", tone, 0.28), SURFACE.carpet);
-    // A band of the room's colour along the back wall.
-    solid.box(r.mid, 2.02, wall + 0.01, r.w, 0.05, 0.03, tone);
-    for (let z = 1.3; z < depth - 0.6; z += 2.4) for (const x of [r.x + r.w * 0.25, r.x + r.w * 0.75]) light(solid, x, z);
-    // Above the door, and the frame around it.
-    solid.box(r.mid, 2.3, depth, r.w, HIGH - 2.3, 0.14, TRIM).box(r.mid, 2.27, depth, r.w, 0.035, 0.16, tone);
+    flat(r.x, -0.01, 0, r.w, depth, mix("#46525f", tone, 0.14), SURFACE.carpet);
+    duct(solid, [r.x + 0.1, 3.02, depth * 0.36], [r.x + r.w - 0.1, 3.02, depth * 0.36], 0.14);
+    for (let z = 1.35; z < depth - 0.6; z += 2.5) for (const k of [0.27, 0.73]) lamp(solid, [r.x + r.w * k - 0.95, z], [r.x + r.w * k + 0.95, z]);
+    // Above the door: the sign's band, then wood up to the roof.
+    solid.box(r.mid, 2.3, depth, r.w, 0.5, 0.14, TRIM).box(r.mid, 2.27, depth, r.w, 0.035, 0.16, tone);
+    for (let x = r.x, n = i; x < r.x + r.w - 0.01; n++) { const long = Math.min(0.7 + (n * 7 % 5) * 0.14, r.x + r.w - x); for (let k = 0; k < 3; k++) solid.box(x + long / 2, 2.8 + k * 0.167, depth, long, 0.167, 0.12, WOODS[(n * 3 + k * 2) % 5]); x += long; }
     for (const s of [-1, 1]) solid.box(r.mid + s * (r.door / 2 + 0.03), 0, depth, 0.07, 2.3, 0.15, TRIM);
   });
   for (const f of map.fronts) {
-    upright(f, 0, 0.85, WHITE, SURFACE.wall);
+    upright(f, 0, 0.85, "#566472", SURFACE.wall);
     solid.box(f.x + f.w / 2, 0.85, depth, f.w, 0.05, 0.15, TRIM).box(f.x + f.w / 2, 0, depth, f.w, 0.1, 0.15, TRIM);
     const n = Math.max(1, Math.round(f.w / 1.3));
     for (let i = 0; i <= n; i++) solid.box(f.x + f.w * i / n, 0.9, depth, 0.045, 1.4, 0.08, TRIM);
-    clear.quad([f.x, 0.9, depth], [f.x + f.w, 0.9, depth], [f.x + f.w, 2.3, depth], [f.x, 2.3, depth], [0, 0, 1], [0.8, 0.9, 0.97], SURFACE.glass);
+    clear.quad([f.x, 0.9, depth], [f.x + f.w, 0.9, depth], [f.x + f.w, 2.3, depth], [f.x, 2.3, depth], [0, 0, 1], [0.55, 0.68, 0.78], SURFACE.glass);
   }
-  for (let x = 1.6; x < w - 0.6; x += 2.8) light(solid, x, depth + 2.6);
+  // Lights zigzag along the hall.
+  for (let x = 0.9, n = 0; x + 1.9 < w - 0.5; x += 1.95, n++) lamp(solid, [x, depth + (n % 2 ? 3 : 2.1)], [x + 1.9, depth + (n % 2 ? 2.1 : 3)]);
 
   // The window wall: a sill, a beam, posts, and the view goes in between as a picture.
   const back = h - wall;
-  solid.box(w / 2, 0, h - wall / 2, w, 0.55, wall, WHITE, SURFACE.wall).box(w / 2, 0.55, back - 0.03, w, 0.05, 0.22, "#dfe4e9").box(w / 2, 2.5, h - wall / 2, w, HIGH - 2.5, wall, WHITE, SURFACE.wall);
+  solid.box(w / 2, 0, h - wall / 2, w, 0.55, wall, WALL, SURFACE.wall).box(w / 2, 0.55, back - 0.03, w, 0.05, 0.22, WOODS[1]).box(w / 2, 2.5, h - wall / 2, w, HIGH - 2.5, wall, "#4b5866", SURFACE.wall);
   for (let x = 0; x <= w + 0.1; x += w / Math.round(w / 2.2)) solid.box(x, 0.6, back + 0.02, 0.09, 1.9, 0.12, TRIM);
   solid.box(map.board.x, 0.92, back - 0.06, 3.5, 1.5, 0.08, DARK);
 
   for (const s of map.sofas) {
     const x = s.x + s.w / 2, z = s.y + s.h / 2;
-    solid.box(x, 0.08, z, s.w, 0.34, s.h, "#4d6178").box(x, 0.42, z + s.h / 2 - 0.1, s.w, 0.4, 0.2, "#435569");
-    for (const k of [-1, 1]) solid.box(x + k * (s.w / 2 - 0.08), 0.3, z, 0.16, 0.3, s.h, "#435569").box(x + k * s.w * 0.22, 0.42, z - 0.06, s.w * 0.42, 0.08, s.h - 0.24, "#5b718a");
+    solid.box(x, 0.08, z, s.w, 0.34, s.h, "#2f6a72").box(x, 0.42, z + s.h / 2 - 0.1, s.w, 0.4, 0.2, "#285a62");
+    for (const k of [-1, 1]) solid.box(x + k * (s.w / 2 - 0.08), 0.3, z, 0.16, 0.3, s.h, "#285a62").box(x + k * s.w * 0.22, 0.42, z - 0.06, s.w * 0.42, 0.08, s.h - 0.24, "#3a7c84");
     solid.box(x - s.w * 0.28, 0.5, z + 0.14, 0.38, 0.32, 0.13, TONES[0]);
     clear.shadow(x, z, s.w + 0.7, s.h + 0.7);
+    // Three pendant lamps over it.
+    for (const k of [-0.75, 0, 0.75]) solid.box(x + k, 2.45, z - 0.1, 0.012, HIGH - 2.45, 0.012, DARK).rings(x + k, 2.2, z - 0.1, [[0, 0.21, 0.21], [0.12, 0.19, 0.19], [0.22, 0.1, 0.1], [0.26, 0.02, 0.02]], "#20272f", 16).ball(x + k, 2.215, z - 0.1, 0.17, 0.015, 0.17, "#ffdfa8");
   }
   for (const t of map.tables) {
     const x = t.x + t.w / 2, z = t.y + t.h / 2;
-    solid.box(x, 0.7, z, t.w, 0.05, t.h, "#e6e9ec").box(x, 0.04, z, 0.12, 0.66, 0.12, TRIM).box(x, 0, z, 0.8, 0.04, 0.5, TRIM).box(x - 0.3, 0.75, z + 0.1, 0.3, 0.012, 0.21, "#ffffff").box(x + 0.35, 0.75, z - 0.15, 0.24, 0.02, 0.17, TONES[1]);
-    for (const [a, b] of [[-0.45, -1], [0.45, -1], [-0.45, 1], [0.45, 1]]) { const sx = x + a, sz = z + b * (t.h / 2 + 0.16); solid.rings(sx, 0, sz, [[0, 0.17, 0.17], [0.03, 0.16, 0.16], [0.03, 0.025, 0.025], [0.42, 0.025, 0.025], [0.42, 0.18, 0.18], [0.48, 0.19, 0.19], [0.49, 0.0001, 0.0001]], TONES[(a > 0) * 2 + (b > 0)], 14); }
+    solid.box(x, 0.7, z, t.w, 0.05, t.h, WOODS[2]).box(x, 0.04, z, 0.12, 0.66, 0.12, TRIM).box(x, 0, z, 0.8, 0.04, 0.5, TRIM).box(x - 0.3, 0.75, z + 0.1, 0.3, 0.012, 0.21, "#b9c2ca").box(x + 0.35, 0.75, z - 0.15, 0.24, 0.02, 0.17, "#2f6a72");
+    for (const [a, b] of [[-0.45, -1], [0.45, -1], [-0.45, 1], [0.45, 1]]) { const sx = x + a, sz = z + b * (t.h / 2 + 0.16); solid.rings(sx, 0, sz, [[0, 0.17, 0.17], [0.03, 0.16, 0.16], [0.03, 0.025, 0.025], [0.42, 0.025, 0.025], [0.42, 0.18, 0.18], [0.48, 0.19, 0.19], [0.49, 0.0001, 0.0001]], ["#2f6a72", "#b5683a", "#4f6f9c", "#6d7b58"][(a > 0) * 2 + (b > 0)], 14); }
     clear.shadow(x, z, t.w + 1.3, t.h + 1.5);
   }
-  // Framed pictures on the walls between rooms: plain coloured shapes, different in every room.
-  map.rooms.forEach((r, i) => {
-    for (const [side, x] of [[1, r.x], [-1, r.x + r.w]]) for (let k = 0; k * 3.3 + 2.4 < depth - 1; k++) {
-      const z = 2.4 + k * 3.3, n = i * 2 + k + (side > 0), at = (d) => x + side * d;
-      solid.box(at(0.015), 1.2, z, 0.03, 0.8, 1.1, TRIM).box(at(0.033), 1.23, z, 0.008, 0.74, 1.04, "#fbfaf6");
-      solid.box(at(0.04), 1.23, z, 0.008, 0.26, 1.04, TONES[n % 5]).box(at(0.045), 1.23, z - 0.22 + (n % 3) * 0.2, 0.008, 0.44, 0.3, mix(TONES[(n + 2) % 5], "#ffffff", 0.35)).box(at(0.05), 1.7, z + 0.3 - (n % 2) * 0.55, 0.008, 0.16, 0.16, "#f0b429");
-    }
-  });
   const c = map.counter, cx = c.x + c.w / 2, cz = c.y + c.h / 2;
-  solid.box(cx, 0, cz, c.w, 0.9, c.h, "#e8ebee").box(cx, 0.9, cz, c.w + 0.06, 0.05, c.h + 0.06, "#8a6a4d");
+  solid.box(cx, 0, cz, c.w, 0.9, c.h, "#3d4956").box(cx, 0.9, cz, c.w + 0.06, 0.05, c.h + 0.06, WOODS[2]);
+  for (let i = 0; i < 9; i++) solid.box(c.x + 0.1 + i * (c.w - 0.2) / 8, 0.05, c.y - 0.01, 0.05, 0.82, 0.03, WOODS[i % 5]);
   solid.box(cx - 0.45, 0.95, cz, 0.36, 0.42, 0.34, DARK).box(cx - 0.45, 1.28, cz - 0.19, 0.2, 0.05, 0.03, "#2fbf71", SURFACE.glow);
   for (let i = 0; i < 4; i++) cup(solid, cx + 0.05 + i * 0.16, 0.95, cz + (i % 2) * 0.1, TONES[i]);
   clear.shadow(cx, cz, c.w + 0.7, c.h + 0.7);
@@ -74,10 +93,9 @@ export function building(map, tones) {
   return { solid, clear };
 }
 
-const light = (s, x, z) => s.box(x, HIGH - 0.03, z, 1.15, 0.03, 0.56, "#cfd6dd").box(x, HIGH - 0.035, z, 1.07, 0.02, 0.48, "#ffffff", SURFACE.glow);
 const cup = (s, x, y, z, hex) => s.rings(x, y, z, [[0, 0.033, 0.033], [0.09, 0.04, 0.04], [0.09, 0.033, 0.033], [0.07, 0.0001, 0.0001]], hex, 10);
 function plant(s, x, y, z, size, n) {
-  s.rings(x, y, z, [[0, 0.14, 0.14], [0.34, 0.19, 0.19], [0.34, 0.16, 0.16], [0.31, 0.0001, 0.0001]].map((r) => r.map((v) => v * size)), "#e3ddd3", 12);
+  s.rings(x, y, z, [[0, 0.14, 0.14], [0.34, 0.19, 0.19], [0.34, 0.16, 0.16], [0.31, 0.0001, 0.0001]].map((r) => r.map((v) => v * size)), "#3a444f", 12);
   for (let i = 0; i < 9; i++) {
     const t = i * 2.4 + n, lean = (0.14 + (i % 3) * 0.1) * size, top = y + (0.72 + (i % 4) * 0.16) * size, tip = [x + Math.cos(t) * lean, top, z + Math.sin(t) * lean];
     s.limb([x, y + 0.3 * size, z], tip, 0.012 * size, 0.008 * size, "#3f6b42", 5).ball(tip[0], tip[1], tip[2], 0.1 * size, 0.15 * size, 0.07 * size, ["#4c9a5b", "#3d8450", "#66ad62"][i % 3]);
@@ -89,10 +107,18 @@ function plant(s, x, y, z, size, n) {
 /** A desk with its back panel, two screens and a few things of its own. */
 export function desk(solid, clear, spot, tone, n) {
   const { x, y: z } = spot, top = 0.72;
-  solid.box(x, 0, z, 2.1, 1.36, 0.06, mix("#5f7186", TONES[tone], 0.22)).box(x, 1.36, z, 2.1, 0.03, 0.08, TRIM);
-  solid.box(x, top, z + 0.43, 1.8, 0.045, 0.78, "#d9b98f").box(x, top - 0.02, z + 0.43, 1.78, 0.02, 0.76, "#b8966b");
+  const cloth = mix("#56697a", TONES[tone], 0.16);
+  solid.box(x, 0, z, 2.1, 1.36, 0.06, cloth).box(x, 1.36, z, 2.1, 0.03, 0.08, TRIM);
+  // The sides of the cubicle: two cloth panels each, in a dark frame.
+  for (const k of [-1, 1]) {
+    const sx = x + k * 1.05;
+    solid.box(sx, 0.06, z + 0.45, 0.045, 1.3, 0.9, cloth).box(sx, 1.36, z + 0.45, 0.07, 0.03, 0.96, TRIM).box(sx, 0.7, z + 0.45, 0.055, 0.025, 0.9, TRIM).box(sx, 0, z + 0.91, 0.07, 1.39, 0.04, TRIM).box(sx, 0, z + 0.45, 0.06, 0.06, 0.9, TRIM);
+  }
+  // Pinned notes and a card, a different lot at every desk.
+  for (let i = 0; i < 3; i++) solid.box(x + 1.02, 0.98 + (i * 5 + n) % 3 * 0.1, z + 0.28 + i * 0.2, 0.006, 0.1, 0.1, ["#d9b75a", "#7fa7b8", "#c98660", "#8fae7c"][(i + n) % 4]);
+  solid.box(x, top, z + 0.43, 1.8, 0.045, 0.78, "#a9794c").box(x, top - 0.02, z + 0.43, 1.78, 0.02, 0.76, "#80593a");
   for (const k of [-1, 1]) solid.box(x + k * 0.84, 0, z + 0.43, 0.05, top, 0.62, TRIM);
-  solid.box(x - 0.6, 0.12, z + 0.42, 0.4, 0.56, 0.55, "#eceff2"); for (const d of [0.27, 0.45]) solid.box(x - 0.6, d, z + 0.7, 0.16, 0.015, 0.02, TRIM);
+  solid.box(x - 0.6, 0.12, z + 0.42, 0.4, 0.56, 0.55, "#7d8995"); for (const d of [0.27, 0.45]) solid.box(x - 0.6, d, z + 0.7, 0.16, 0.015, 0.02, TRIM);
   for (const s of SCREENS) {
     const cx = x + s.x, cz = z + s.z;
     solid.box(cx, top + 0.045, cz - 0.04, 0.26, 0.015, 0.17, DARK).box(cx, top + 0.05, cz - 0.05, 0.05, 0.2, 0.03, DARK);
@@ -196,32 +222,32 @@ export const doorSign = (r, tone) => sheet(1100, 180, (g, w, h) => {
   const far = 52 + g.measureText(name).width + 32; g.fillStyle = "#c4d0dc"; font(g, 44, 500); g.fillText(cut(g, r.sign, w - far - 20), far, 122);
 });
 export const wallName = (r, tone) => sheet(1024, 180, (g, w) => {
-  g.fillStyle = TONES[tone]; font(g, 130, 700); g.textAlign = "center"; g.fillText(cut(g, r.name, w - 40), w / 2, 130);
+  g.fillStyle = TONES[tone]; g.fillStyle = mix(TONES[tone], "#ffffff", 0.78); g.shadowColor = "#0008"; g.shadowBlur = 12; font(g, 130, 700); g.textAlign = "center"; g.fillText(cut(g, r.name, w - 40), w / 2, 130);
 });
 /** The right-hand screen: the agent's own step list. */
 export const stepScreen = (d) => sheet(800, 448, (g, w, h) => {
   const off = d.look === "closed" || d.look === "quiet";
-  g.fillStyle = off ? "#1a2027" : "#f7f9fb"; g.fillRect(0, 0, w, h);
+  g.fillStyle = off ? "#151b21" : "#212b35"; g.fillRect(0, 0, w, h);
   if (off) { g.fillStyle = "#77838f"; font(g, 40); g.textAlign = "center"; g.fillText(d.label, w / 2, h / 2 + 14); return; }
   g.fillStyle = d.look === "waiting" ? "#8a5a00" : d.look === "working" ? "#1c7a48" : "#41698f"; g.fillRect(0, 0, w, 70);
   g.fillStyle = "#fff"; font(g, 38, 700); g.fillText(cut(g, d.label, w - 200), 28, 48);
   const done = d.steps.filter((s) => s.state === "done").length;
   if (d.steps.length) { font(g, 32); g.textAlign = "right"; g.fillText(`${done} of ${d.steps.length}`, w - 28, 47); g.textAlign = "left"; }
-  if (!d.steps.length) { g.fillStyle = "#1d2733"; font(g, 50); wrap(g, d.line, w - 70, 4).forEach((l, i) => g.fillText(l, 34, 150 + i * 64)); return; }
+  if (!d.steps.length) { g.fillStyle = "#e4eaf0"; font(g, 50); wrap(g, d.line, w - 70, 4).forEach((l, i) => g.fillText(l, 34, 150 + i * 64)); return; }
   const now = d.steps.findIndex((s) => s.state === "now"), from = Math.max(0, Math.min((now < 0 ? d.steps.length : now) - 2, d.steps.length - 6));
   d.steps.slice(from, from + 6).forEach((s, i) => {
     const y = 84 + i * 60;
-    if (s.state === "now") { g.fillStyle = "#d8f3e3"; g.fillRect(10, y - 2, w - 20, 56); }
-    g.strokeStyle = s.state === "next" ? "#a3afbb" : "#1f9d5a"; g.lineWidth = 5;
+    if (s.state === "now") { g.fillStyle = "#2b5140"; g.fillRect(10, y - 2, w - 20, 56); }
+    g.strokeStyle = s.state === "next" ? "#8795a3" : "#4cc586"; g.lineWidth = 5;
     if (s.state === "done") { g.beginPath(); g.moveTo(28, y + 27); g.lineTo(39, y + 39); g.lineTo(60, y + 13); g.stroke(); }
-    else { g.beginPath(); g.arc(44, y + 26, 14, 0, 7); g.stroke(); if (s.state === "now") { g.fillStyle = "#1f9d5a"; g.beginPath(); g.arc(44, y + 26, 7, 0, 7); g.fill(); } }
-    g.fillStyle = s.state === "now" ? "#10202c" : "#5b6873"; font(g, 34, s.state === "now" ? 700 : 500); g.fillText(cut(g, s.text, w - 110), 82, y + 38);
+    else { g.beginPath(); g.arc(44, y + 26, 14, 0, 7); g.stroke(); if (s.state === "now") { g.fillStyle = "#4cc586"; g.beginPath(); g.arc(44, y + 26, 7, 0, 7); g.fill(); } }
+    g.fillStyle = s.state === "now" ? "#ffffff" : "#b4c0cb"; font(g, 34, s.state === "now" ? 700 : 500); g.fillText(cut(g, s.text, w - 110), 82, y + 38);
   });
 });
 /** The left-hand screen: the job, and what it is doing this minute. */
 export const jobScreen = (d, tone) => sheet(800, 448, (g, w, h) => {
   const off = d.look === "closed" || d.look === "quiet";
-  g.fillStyle = off ? "#1a2027" : "#202b37"; g.fillRect(0, 0, w, h);
+  g.fillStyle = off ? "#151b21" : "#1a222b"; g.fillRect(0, 0, w, h);
   if (off) return;
   g.fillStyle = TONES[tone]; g.fillRect(0, h - 16, w, 16);
   g.fillStyle = "#fff"; font(g, 76, 700); g.fillText(cut(g, d.name, w - 80), 40, 110);
@@ -237,10 +263,63 @@ export const bubble = () => sheet(128, 160, (g) => {
   g.fillStyle = "#ffb020"; g.beginPath(); g.arc(64, 62, 56, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, 106); g.lineTo(88, 106); g.lineTo(64, 156); g.fill();
   g.fillStyle = "#2b1c00"; font(g, 88, 800); g.textAlign = "center"; g.fillText("?", 64, 94);
 });
-/** Outside the windows: a hazy morning over hills and a small town. */
+/** Outside the windows: dusk over hills and a small town with its lights coming on. */
 export const outside = () => sheet(2048, 256, (g, w, h) => {
-  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#9ecbf0"); sky.addColorStop(1, "#eef6fb"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  g.fillStyle = "#ffffffb0"; for (let i = 0; i < 16; i++) { const x = i * 137 % w, y = 30 + i * 53 % 70; for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(x + j * 26, y - (j % 2) * 8, 30, 13, 0, 0, 7); g.fill(); } }
-  for (const [base, high, hex] of [[170, 34, "#b4cbd8"], [196, 26, "#95b7ac"]]) { g.fillStyle = hex; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, base - Math.sin(x / 170 + base) * high * 0.6 - Math.sin(x / 61) * high * 0.3); g.lineTo(w, h); g.fill(); }
-  for (let i = 0; i < 62; i++) { const x = i * 33 + (i * 29 % 13), t = 30 + i * 47 % 62, k = 20 + i * 7 % 14; g.fillStyle = ["#7f97ab", "#8fa5b5", "#a2b3bf"][i % 3]; g.fillRect(x, h - t, k, t); g.fillStyle = "#e9f2f8b0"; for (let y = h - t + 7; y < h; y += 11) for (let q = x + 4; q < x + k - 4; q += 7) g.fillRect(q, y, 3, 5); }
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#2c3f5c"); sky.addColorStop(0.55, "#5f6f88"); sky.addColorStop(0.85, "#a98a80"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#8d94a638"; for (let i = 0; i < 14; i++) { const x = i * 157 % w, y = 40 + i * 53 % 80; g.beginPath(); g.ellipse(x, y, 110, 6, 0, 0, 7); g.ellipse(x + 60, y + 9, 80, 5, 0, 0, 7); g.fill(); }
+  for (const [base, high, hex] of [[168, 36, "#56677c"], [198, 26, "#3f5162"]]) { g.fillStyle = hex; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, base - Math.sin(x / 170 + base) * high * 0.6 - Math.sin(x / 61) * high * 0.3); g.lineTo(w, h); g.fill(); }
+  for (let i = 0; i < 62; i++) { const x = i * 33 + (i * 29 % 13), t = 30 + i * 47 % 62, k = 20 + i * 7 % 14; g.fillStyle = ["#2a3644", "#313e4d", "#394757"][i % 3]; g.fillRect(x, h - t, k, t); for (let y = h - t + 7, n = i; y < h; y += 11) for (let q = x + 4; q < x + k - 4; q += 7) { g.fillStyle = n++ * 7 % 5 < 2 ? "#e8bf7c" : "#45566a"; g.fillRect(q, y, 3, 5); } }
 });
+
+/* ---------- wall art ---------- */
+
+// Every colour here is muted on purpose: it should be the nicest thing in the room, not the brightest.
+const INKS = [["#2f4358", "#3f5a75", "#56718a", "#6f8292", "#4a5560", "#b5804f"], ["#27465a", "#2f6a72", "#4b8288", "#6d7f8a", "#39495a", "#c08a4e"], ["#3b3f5c", "#55567f", "#6f7397", "#7b8391", "#454c5a", "#b66f5c"], ["#2f4a44", "#48695c", "#6b8672", "#7d8b88", "#3f4d52", "#c29a55"], ["#4a3f48", "#7a4f4a", "#a0664f", "#74808a", "#3f4a57", "#d09a5b"]];
+const chance = (n) => () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };
+
+/** Big angled panels with pale seams between them. */
+function shards(g, w, h, inks, seed, quiet) {
+  const r = chance(seed * 97 + 11), cols = Math.max(3, Math.round(w / h * 2.4)), rows = 2, p = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) p.push([(i + (i && i < cols ? r() * 0.9 - 0.45 : 0)) * w / cols, (j + (j && j < rows ? r() * 0.7 - 0.35 : 0)) * h / rows]);
+  const at = (i, j) => p[j * (cols + 1) + i], piece = (...c) => { g.fillStyle = inks[Math.floor(r() * (quiet ? 2 : 5.4)) % 6]; g.beginPath(); c.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
+  g.strokeStyle = quiet ? "#8a98a5" : "#aeb8c0"; g.lineWidth = h / 70; g.lineJoin = "round";
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1), k = r(); if (k < 0.4) { piece(a, b, c); piece(a, c, d); } else if (k < 0.8) { piece(a, b, d); piece(b, c, d); } else piece(a, b, c, d); }
+}
+/** Layers of misty hills with a low sun. */
+function hills(g, w, h, inks, seed) {
+  const r = chance(seed * 31 + 5), sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, mix(inks[3], "#1d2630", 0.35)); sky.addColorStop(1, mix(inks[3], inks[5], 0.3)); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = mix(inks[5], "#f2dcb8", 0.25); g.beginPath(); g.arc(w * (0.25 + r() * 0.5), h * 0.36, h * 0.15, 0, 7); g.fill();
+  for (let i = 0; i < 5; i++) {
+    const base = h * (0.44 + i * 0.13), a = r() * 9, b = r() * 9, paint = g.createLinearGradient(0, base - h * 0.15, 0, base + h * 0.3);
+    paint.addColorStop(0, mix(inks[3], inks[0], i / 4)); paint.addColorStop(1, mix(inks[3], inks[0], Math.max(0, i / 4 - 0.35))); g.fillStyle = paint;
+    g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, base - Math.sin(x / h * 2.1 + a) * h * 0.09 - Math.abs(Math.sin(x / h * 3.7 + b)) * h * 0.06); g.lineTo(w, h); g.fill();
+  }
+}
+/** Quarter circles, stripes and dots on a grid. */
+function arcs(g, w, h, inks, seed) {
+  const r = chance(seed * 53 + 7), rows = 3, size = h / rows, pick = () => inks[Math.floor(r() * 6)];
+  for (let j = 0; j < rows; j++) for (let x = 0; x < w; x += size) {
+    const y = j * size, k = Math.floor(r() * 5), back = inks[Math.floor(r() * 5)]; g.save(); g.beginPath(); g.rect(x, y, size + 1, size + 1); g.clip(); g.fillStyle = back; g.fillRect(x, y, size + 1, size + 1);
+    const cx = x + (r() < 0.5 ? 0 : size), cy = y + (r() < 0.5 ? 0 : size);
+    if (k < 3) for (let q = 3; q; q--) { g.fillStyle = k === 0 && q === 2 ? back : pick(); g.beginPath(); g.arc(cx, cy, size * q / 3, 0, 7); g.fill(); }
+    else if (k === 3) { g.fillStyle = pick(); for (let q = 0; q < 4; q++) g.fillRect(x, y + q * size / 4, size + 1, size / 8); }
+    else { g.fillStyle = pick(); g.beginPath(); g.arc(x + size / 2, y + size / 2, size * 0.34, 0, 7); g.fill(); }
+    g.restore();
+  }
+}
+const ART = [hills, arcs, shards];
+/** The pictures painted on the walls: [{ sheet, shape }]. Every room gets its own set. */
+export function murals(map, tones) {
+  const out = [], { depth, wall, w, h } = map, tall = HIGH - 0.1;
+  const add = (style, tone, seed, x, y, z, wide, high, turn, quiet) => out.push({ sheet: sheet(Math.min(2048, Math.round(wide / high * 512)), 512, (g, a, b) => style(g, a, b, INKS[tone], seed, quiet)), shape: new Shape().picture(x, y, z, wide, high, turn) });
+  map.rooms.forEach((r, i) => {
+    add(shards, tones[i], i + 1, r.mid, 0.1 + tall / 2, wall + 0.012, r.w, tall, 0, true);
+    const long = depth - wall - 1.2, z = wall + 0.5 + long / 2;
+    add(ART[i % 3], tones[i], i + 4, r.x + 0.012, 1.68, z, long, 2, Math.PI / 2);
+    add(ART[(i + 1) % 3], tones[i], i + 8, r.x + r.w - 0.012, 1.68, z, long, 2, -Math.PI / 2);
+  });
+  const deep = h - depth - wall, z = depth + deep / 2;
+  add(arcs, 1, 21, wall + 0.012, 0.1 + tall / 2, z, deep, tall, Math.PI / 2);
+  add(hills, 3, 22, w - wall - 0.012, 0.1 + tall / 2, z, deep, tall, -Math.PI / 2);
+  return out;
+}
