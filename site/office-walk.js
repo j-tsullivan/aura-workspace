@@ -1,5 +1,5 @@
 // Walking around the office in first person. It only moves and draws; what each desk says comes from office.js.
-import { SCREENS, TONES, bubble, building, chair, desk, deskSign, doorSign, jobScreen, murals, outside, person, stepScreen, wallName, wallScreen } from "./office-art.js";
+import { SCREENS, TONES, VIEW, bubble, building, chair, desk, deskSign, doorSign, jobScreen, murals, outside, person, stepScreen, wallName, wallScreen } from "./office-art.js";
 import { Shape, painter, shift, times, turnX, turnY, turnZ } from "./office-gl.js";
 import { HIGH, beside, layout, route, settle, step } from "./office-map.js";
 
@@ -27,11 +27,11 @@ export function walkView(stage, card, lost) {
 
   const held = new Set(), tapped = new Set(), seat = paint.mesh(chair()), people = new Map(), ask = { waiting: paint.picture(bubble()), finished: paint.picture(bubble(true)), mesh: paint.mesh(new Shape().picture(0, 0, 0, 0.3, 0.375)) };
   let map = null, shape = "", rooms = [], noted = "", at = null, yaw = 0, pitch = -0.03, path = [], after = null, steer = false, on = false, frame = 0, last = 0, drew = 0, hit = null, bob = 0;
-  let world = null, walls = [], seats = [], doors = [], board = null, view = null;
+  let world = null, walls = [], seats = [], doors = [], board = null, views = [];
 
   function build() {
-    for (const m of [...walls.map((m) => m.mesh), world?.solid, world?.clear, view?.mesh, board?.mesh, ...seats.map((s) => s.mesh), ...doors.flatMap((d) => [d.low, d.high])]) m?.free();
-    for (const t of [...walls.map((m) => m.tex), view?.tex, board?.tex, ...seats.flatMap((s) => s.tex), ...doors.flatMap((d) => d.tex)]) if (t) paint.forget(t);
+    for (const m of [...walls.map((m) => m.mesh), ...views.map((v) => v.mesh), world?.solid, world?.clear, board?.mesh, ...seats.map((s) => s.mesh), ...doors.flatMap((d) => [d.low, d.high])]) m?.free();
+    for (const t of [...walls.map((m) => m.tex), ...views.map((v) => v.tex), board?.tex, ...seats.flatMap((s) => s.tex), ...doors.flatMap((d) => d.tex)]) if (t) paint.forget(t);
     map = layout(rooms);
     const made = building(map, rooms.map((r) => r.tone));
     map.spots.forEach((s) => desk(made.solid, made.clear, s, rooms[s.room].tone, s.room * 3 + s.n));
@@ -46,7 +46,8 @@ export function walkView(stage, card, lost) {
     }
     doors = map.rooms.map((r) => ({ json: "", tex: [], low: paint.mesh(new Shape().picture(r.mid, 2.55, map.depth + 0.075, 2.57, 0.42)), high: paint.mesh(new Shape().picture(r.mid, 2.4, map.wall + 0.04, 3, 0.527)) }));
     board = { tex: null, mesh: paint.mesh(new Shape().picture(map.board.x, 1.67, map.h - map.wall - 0.105, 3.36, 1.417, Math.PI)) };
-    view = { tex: paint.picture(outside()), mesh: paint.mesh(new Shape().picture(map.w / 2, 1.55, map.h - 0.02, map.w, 1.95, Math.PI)) };
+    // Seen from inside, the left half of the view is on the far side of x.
+    views = outside(map.w).map((half, i) => ({ tex: paint.picture(half), mesh: paint.mesh(new Shape().picture(map.w * (i ? 0.25 : 0.75), 1.55, map.h - 0.02, map.w / 2, VIEW, Math.PI)) }));
     noted = "";
   }
   const figure = (n, look) => {
@@ -104,7 +105,7 @@ export function walkView(stage, card, lost) {
     paint.see(false);
     paint.start(w, h, [at.x, EYE + Math.sin(bob * 7) * 0.016, at.y], yaw, pitch, lens());
     paint.draw(world.solid);
-    paint.draw(view.mesh, undefined, view.tex);
+    for (const v of views) paint.draw(v.mesh, undefined, v.tex);
     for (const m of walls) paint.draw(m.mesh, undefined, m.tex);
     if (board.tex) paint.draw(board.mesh, undefined, board.tex);
     for (const d of doors) paint.draw(d.low, undefined, d.tex[0]);

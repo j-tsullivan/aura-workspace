@@ -74,8 +74,6 @@ export function building(map, tones) {
     for (const k of [-1, 1]) solid.box(x + k * (s.w / 2 - 0.08), 0.3, z, 0.16, 0.3, s.h, "#285a62").box(x + k * s.w * 0.22, 0.42, z - 0.06, s.w * 0.42, 0.08, s.h - 0.24, "#3a7c84");
     solid.box(x - s.w * 0.28, 0.5, z + 0.14, 0.38, 0.32, 0.13, TONES[0]);
     clear.shadow(x, z, s.w + 0.7, s.h + 0.7);
-    // Three pendant lamps over it.
-    for (const k of [-0.75, 0, 0.75]) solid.box(x + k, 2.45, z - 0.1, 0.012, HIGH - 2.45, 0.012, DARK).rings(x + k, 2.2, z - 0.1, [[0, 0.21, 0.21], [0.12, 0.19, 0.19], [0.22, 0.1, 0.1], [0.26, 0.02, 0.02]], "#20272f", 16).ball(x + k, 2.215, z - 0.1, 0.17, 0.015, 0.17, "#ffdfa8");
   }
   for (const t of map.tables) {
     const x = t.x + t.w / 2, z = t.y + t.h / 2;
@@ -269,13 +267,99 @@ export const bubble = (tick) => sheet(128, 160, (g) => {
   if (tick) { g.strokeStyle = "#23290f"; g.lineWidth = 15; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(38, 64); g.lineTo(57, 84); g.lineTo(92, 42); g.stroke(); return; }
   g.fillStyle = "#2b1c00"; font(g, 88, 800); g.textAlign = "center"; g.fillText("?", 64, 94);
 });
-/** Outside the windows: dusk over hills and a small town with its lights coming on. */
-export const outside = () => sheet(2048, 256, (g, w, h) => {
-  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#2c3f5c"); sky.addColorStop(0.55, "#5f6f88"); sky.addColorStop(0.85, "#a98a80"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  g.fillStyle = "#8d94a638"; for (let i = 0; i < 14; i++) { const x = i * 157 % w, y = 40 + i * 53 % 80; g.beginPath(); g.ellipse(x, y, 110, 6, 0, 0, 7); g.ellipse(x + 60, y + 9, 80, 5, 0, 0, 7); g.fill(); }
-  for (const [base, high, hex] of [[168, 36, "#56677c"], [198, 26, "#3f5162"]]) { g.fillStyle = hex; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, base - Math.sin(x / 170 + base) * high * 0.6 - Math.sin(x / 61) * high * 0.3); g.lineTo(w, h); g.fill(); }
-  for (let i = 0; i < 62; i++) { const x = i * 33 + (i * 29 % 13), t = 30 + i * 47 % 62, k = 20 + i * 7 % 14; g.fillStyle = ["#2a3644", "#313e4d", "#394757"][i % 3]; g.fillRect(x, h - t, k, t); for (let y = h - t + 7, n = i; y < h; y += 11) for (let q = x + 4; q < x + k - 4; q += 7) { g.fillStyle = n++ * 7 % 5 < 2 ? "#e8bf7c" : "#45566a"; g.fillRect(q, y, 3, 5); } }
-});
+/* ---------- the view ---------- */
+
+export const VIEW = 1.95; // how tall the windows are, in metres
+
+/** One tower standing on the bottom edge, with some of its windows lit. Everything in the view is in metres. */
+function tower(g, r, x, wide, high, hex, { lit = 0.5, step = 0, tip = 0, far = 0 } = {}) {
+  const top = VIEW - high, shade = g.createLinearGradient(x, 0, x + wide, 0);
+  shade.addColorStop(0, mix(hex, "#8d7fa6", 0.22)); shade.addColorStop(0.55, hex); shade.addColorStop(1, mix(hex, "#0c1220", 0.35)); g.fillStyle = shade;
+  g.fillRect(x, top, wide, high);
+  if (step) g.fillRect(x + wide * 0.18, top - step, wide * 0.64, step);
+  if (tip) { g.fillRect(x + wide / 2 - 0.005, top - step - tip, 0.01, tip); g.fillStyle = "#ff6a5c"; g.beginPath(); g.arc(x + wide / 2, top - step - tip, 0.012, 0, 7); g.fill(); }
+  const cols = Math.max(2, Math.round(wide / 0.034)), cw = (wide - 0.02) / cols;
+  for (let y = top + 0.025; y < VIEW; y += 0.042) {
+    const floor = lit * (r() < 0.18 ? 1.7 : r() < 0.2 ? 0.2 : 1); // whole floors are often lit, or dark, together
+    for (let n = 0; n < cols; n++) { const on = r() < floor, k = r(); g.fillStyle = on ? mix(k < 0.6 ? "#f0c070" : k < 0.85 ? "#ffe2ae" : "#c9d8e6", hex, far) : mix(hex, "#5c6f96", 0.22); g.fillRect(x + 0.01 + n * cw + cw * 0.15, y, cw * 0.7, 0.024); }
+  }
+}
+
+/** The Space Needle: three legs drawn in at the waist, the saucer, and the spire. */
+function needle(g, x, high) {
+  const y = (k) => VIEW - high * k, pale = "#d3d9e6", glow = g.createRadialGradient(x, y(0.83), 0, x, y(0.83), 0.5);
+  glow.addColorStop(0, "#ffe6b050"); glow.addColorStop(1, "#ffe6b000"); g.fillStyle = glow; g.fillRect(x - 0.5, y(0.83) - 0.5, 1, 1);
+  const leg = (k, hex, fat) => {
+    g.fillStyle = hex; g.beginPath(); g.moveTo(x + k * 0.17 - fat, VIEW); g.quadraticCurveTo(x + k * 0.05 - fat, y(0.4), x + k * 0.032 - fat * 0.7, y(0.58)); g.quadraticCurveTo(x + k * 0.04 - fat * 0.6, y(0.7), x + k * 0.075 - fat * 0.6, y(0.79));
+    g.lineTo(x + k * 0.075 + fat * 0.6, y(0.79)); g.quadraticCurveTo(x + k * 0.04 + fat * 0.6, y(0.7), x + k * 0.032 + fat * 0.7, y(0.58)); g.quadraticCurveTo(x + k * 0.05 + fat, y(0.4), x + k * 0.17 + fat, VIEW); g.fill();
+  };
+  g.fillStyle = "#6f7890"; g.fillRect(x - 0.016, y(0.8), 0.032, high * 0.8);
+  leg(-1, pale, 0.018); leg(1, mix(pale, "#4a5675", 0.35), 0.018);
+  for (const k of [0.2, 0.36, 0.5, 0.62]) { const half = k < 0.5 ? 0.15 - k * 0.22 : 0.035; g.fillStyle = "#a9b2c6"; g.fillRect(x - half, y(k), half * 2, 0.012); }
+  const disc = (k, half, thick, hex) => { g.fillStyle = hex; g.beginPath(); g.ellipse(x, y(k), half, thick, 0, 0, 7); g.fill(); };
+  disc(0.79, 0.1, 0.022, "#8c96ae"); disc(0.812, 0.165, 0.026, "#77819b"); disc(0.828, 0.215, 0.022, pale);
+  g.fillStyle = "#ffd88c"; g.fillRect(x - 0.15, y(0.858), 0.3, 0.032);
+  g.fillStyle = "#5b6580"; for (let n = -7; n <= 7; n++) g.fillRect(x + n * 0.02 - 0.0015, y(0.858), 0.003, 0.032);
+  disc(0.862, 0.175, 0.014, pale);
+  g.fillStyle = "#6fcf97"; g.beginPath(); g.moveTo(x - 0.15, y(0.866)); g.quadraticCurveTo(x - 0.05, y(0.885), x - 0.03, y(0.91)); g.lineTo(x + 0.03, y(0.91)); g.quadraticCurveTo(x + 0.05, y(0.885), x + 0.15, y(0.866)); g.fill();
+  g.fillStyle = pale; g.beginPath(); g.moveTo(x - 0.014, y(0.91)); g.lineTo(x, y(1)); g.lineTo(x + 0.014, y(0.91)); g.fill();
+  g.fillStyle = "#ff6a5c"; g.beginPath(); g.arc(x, y(1), 0.013, 0, 7); g.fill();
+}
+
+/** Mount Rainier, its snow still catching the last light. */
+function rainier(g, x, base, high) {
+  const r = chance(77), half = high * 3.1, ridge = [[-1, 0], [-0.84, 0.08], [-0.68, 0.22], [-0.56, 0.27], [-0.44, 0.46], [-0.33, 0.58], [-0.24, 0.78], [-0.17, 0.85], [-0.1, 0.96], [-0.04, 0.97], [0.02, 1], [0.09, 0.97], [0.13, 0.9], [0.2, 0.84], [0.28, 0.66], [0.34, 0.58], [0.39, 0.62], [0.45, 0.47], [0.6, 0.27], [0.72, 0.21], [0.85, 0.08], [1, 0]];
+  const snow = g.createLinearGradient(0, base - high, 0, base); snow.addColorStop(0, "#e6d9e6"); snow.addColorStop(0.45, "#a79dbd"); snow.addColorStop(1, "#6b6a92");
+  g.save(); g.beginPath(); ridge.forEach(([a, b], n) => g[n ? "lineTo" : "moveTo"](x + a * half, base - b * high)); g.closePath(); g.clip();
+  g.fillStyle = snow; g.fillRect(x - half, base - high, half * 2, high);
+  for (let n = 0; n < 46; n++) { // rock and shadow running down from the top
+    const a = (n / 45 - 0.5) * 1.9, from = 0.1 + r() * 0.45, long = 0.25 + r() * 0.35, sx = x + a * half * from, sy = base - high * (1 - from * 0.9);
+    g.fillStyle = a > 0.05 ? "#5d5c8a70" : "#7a739c48"; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + a * half * long + 0.03, sy + high * long); g.lineTo(sx + a * half * long - 0.03, sy + high * long * 1.05); g.fill();
+  }
+  g.restore();
+}
+
+/** The Great Wheel on the waterfront. */
+function wheel(g, x, y, r) {
+  g.strokeStyle = "#8fc7e8"; g.lineWidth = 0.008; for (let n = 0; n < 20; n++) { const a = n * Math.PI / 10; g.globalAlpha = 0.45; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+  g.globalAlpha = 1; g.lineWidth = 0.018; g.strokeStyle = "#bfe6fa"; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  g.strokeStyle = "#8a93a8"; g.beginPath(); g.moveTo(x - r * 0.6, VIEW); g.lineTo(x, y); g.lineTo(x + r * 0.6, VIEW); g.stroke();
+  g.fillStyle = "#fff0c8"; for (let n = 0; n < 20; n++) { const a = n * Math.PI / 10; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.014, 0, 7); g.fill(); }
+}
+
+/** Seattle at dusk, for a window wall this many metres wide, drawn in metres from the top left. */
+function seattle(g, wide) {
+  const r = chance(206), posts = Math.round(wide / 2.2), pane = (k) => (Math.floor(k * posts) + 0.5) * wide / posts; // landmarks stand mid-pane, never behind a post
+  const sky = g.createLinearGradient(0, 0, 0, VIEW); for (const [k, hex] of [[0, "#22376b"], [0.3, "#3c5490"], [0.52, "#6f72a6"], [0.64, "#a9859f"], [0.72, "#c99a92"]]) sky.addColorStop(k, hex);
+  g.fillStyle = sky; g.fillRect(0, 0, wide, VIEW);
+  const middle = wide / 2, land = VIEW - 0.66, tall = (x) => Math.exp(-(((x - middle) / (wide * 0.25)) ** 2)); // downtown rises towards the middle
+  rainier(g, pane(0.68), land + 0.04, 0.64);
+  for (const [up, hex, bend] of [[0.03, "#625f8c", 0.05], [-0.05, "#4a4d76", 0.035]]) { g.fillStyle = hex; g.beginPath(); g.moveTo(0, VIEW); for (let x = 0; x <= wide + 0.1; x += 0.1) g.lineTo(x, land - up - Math.sin(x * 0.9 + up * 90) * bend - Math.sin(x * 2.3) * bend * 0.4); g.lineTo(wide, VIEW); g.fill(); }
+  g.fillStyle = "#33375a"; g.fillRect(0, land + 0.1, wide, VIEW);
+  for (let n = 0; n < wide * 34; n++) { g.fillStyle = ["#f2b866", "#ffdca0", "#e88a5a"][n % 3]; g.globalAlpha = 0.35 + r() * 0.55; const d = 0.006 + r() * 0.008; g.fillRect(r() * wide, land + 0.06 + r() * 0.3, d, d); } // the far side of town
+  g.globalAlpha = 1;
+  const at = pane(0.29), peak = pane(0.68), open = (x, w) => Math.abs(x + w / 2 - at) < 0.3 || Math.abs(x + w / 2 - peak) < 1.25; // leave sky round the Needle and the mountain
+  for (let x = -0.1; x < wide;) { const w = 0.14 + r() * 0.16, t = tall(x); tower(g, r, x, w, open(x, w) ? 0.4 + r() * 0.14 : 0.48 + r() * 0.22 + t * (0.2 + r() * 0.32), ["#3a426b", "#414872", "#353d63"][Math.floor(r() * 3)], { lit: 0.42, far: 0.3 }); x += w + r() * (0.3 - t * 0.26); }
+  // Towers people know: Columbia Center is the tall dark one, Smith Tower the one with the pointed roof.
+  const known = (x, w, high, hex, more) => tower(g, r, x, w, high, hex, more);
+  const c = pane(0.38); known(c - 0.2, 0.17, 1.16, "#1d2338", { lit: 0.5 }); known(c - 0.06, 0.2, 1.36, "#191f33", { lit: 0.55, tip: 0.1 }); known(c + 0.12, 0.13, 1.06, "#1d2338", { lit: 0.5 });
+  const t = pane(0.6); known(t - 0.15, 0.3, 1.12, "#4a4f74", { lit: 0.6, step: 0.09, tip: 0.07 });
+  g.fillStyle = "#8f93b4"; g.beginPath(); g.arc(t, VIEW - 1.21, 0.096, Math.PI, 0); g.fill();
+  const m = pane(0.79); known(m - 0.1, 0.2, 0.74, "#8d88a0", { lit: 0.5 }); known(m - 0.065, 0.13, 0.86, "#9a94aa", { lit: 0.5 });
+  g.fillStyle = "#b9b3c4"; g.beginPath(); g.moveTo(m - 0.07, VIEW - 0.86); g.lineTo(m, VIEW - 1.08); g.lineTo(m + 0.07, VIEW - 0.86); g.fill(); g.fillStyle = "#8fd0ff"; g.beginPath(); g.arc(m, VIEW - 1.085, 0.014, 0, 7); g.fill();
+  known(pane(0.1) - 0.12, 0.24, 0.98, "#2c3454", { lit: 0.55, step: 0.06 }); known(pane(0.18) - 0.1, 0.2, 1.16, "#333b5e", { lit: 0.5, tip: 0.08 }); known(pane(0.95) - 0.12, 0.24, 1.02, "#2f3758", { lit: 0.55, step: 0.05, tip: 0.06 });
+  for (let x = 0; x < wide;) { const w = 0.16 + r() * 0.2; tower(g, r, x, w, open(x, w) ? 0.28 + r() * 0.1 : 0.36 + r() * 0.24 + tall(x) * r() * 0.3, ["#262d49", "#2d3352", "#232a42", "#4a3d4c"][Math.floor(r() * 4)], { lit: 0.52 }); x += w + 0.01 + r() * 0.16; }
+  wheel(g, pane(0.86), VIEW - 0.48, 0.25);
+  needle(g, at, 1.62);
+  // The near streets: low roofs, the arena with its lit roof, and dark trees.
+  for (let x = -0.1; x < wide;) { const w = 0.3 + r() * 0.4; tower(g, r, x, w, 0.14 + r() * 0.14, ["#1d2339", "#242a42", "#3a2f3c"][Math.floor(r() * 3)], { lit: 0.45 }); x += w + 0.02; }
+  const a = pane(0.68), roof = g.createLinearGradient(0, VIEW - 0.42, 0, VIEW - 0.16); roof.addColorStop(0, "#e0568f"); roof.addColorStop(1, "#6c2c5c"); g.fillStyle = roof; g.beginPath(); g.moveTo(a - 0.62, VIEW - 0.16); g.quadraticCurveTo(a - 0.2, VIEW - 0.25, a, VIEW - 0.42); g.quadraticCurveTo(a + 0.2, VIEW - 0.25, a + 0.62, VIEW - 0.16); g.fill();
+  g.fillStyle = "#ffc98a"; g.fillRect(a - 0.56, VIEW - 0.15, 1.12, 0.03);
+  for (let n = 0; n < wide * 5; n++) { const x = r() * wide, k = 0.05 + r() * 0.07; g.fillStyle = ["#141b28", "#182230", "#1a2428"][n % 3]; for (let q = 0; q < 4; q++) { g.beginPath(); g.arc(x + (r() - 0.5) * k * 1.6, VIEW - k * r() * 1.3, k * 0.7, 0, 7); g.fill(); } }
+}
+
+/** What the windows look out on, as two pictures side by side so it stays sharp up close: [left, right]. */
+export const outside = (wide) => [0, 1].map((half) => sheet(4096, Math.min(1024, Math.round(8192 * VIEW / wide)), (g, w, h) => { g.scale(w * 2 / wide, h / VIEW); g.translate(-half * wide / 2, 0); seattle(g, wide); }));
 
 /* ---------- wall art ---------- */
 
