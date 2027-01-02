@@ -1,0 +1,143 @@
+// A made-up Claude home and a local bare remote stand in for a builder's PC and GitHub.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after, before } from "node:test";
+import { HAND_QUIET, QUIET, deskNow, newer, readReport } from "../site/office-data.js";
+import { ROOT } from "../tools/lib/content.mjs";
+import { Office, UNKNOWN, checkReport, publicStep } from "../tools/lib/office.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "office-"));
+const home = join(dir, "claude"), clone = join(dir, "clone"), remote = join(dir, "remote.git"), temp = join(dir, "temp");
+const PRIVATE = "SECRETCHAT";
+const log = (id) => join(home, "projects", "p", `${id}.jsonl`);
+const status = (pid, o) => writeFileSync(join(home, "sessions", `${pid}.json`), JSON.stringify({ pid, name: `${PRIVATE} title`, cwd: join(dir, PRIVATE), updatedAt: 1000, ...o }));
+const line = (type, content, at, more = {}) => JSON.stringify({ type, timestamp: new Date(at).toISOString(), message: { content }, ...more }) + "\n";
+const use = (name, input) => [{ type: "text", text: PRIVATE }, { type: "tool_use", id: "x", name, input }];
+const T = Date.parse("2027-01-01T10:00:00Z");
+
+before(() => {
+  for (const d of [join(home, "sessions"), join(home, "projects", "p"), temp, join(dir, PRIVATE)]) mkdirSync(d, { recursive: true });
+});
+after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+
+test("step titles show only when every word is plain", () => {
+  for (const t of ["Play quests 1 to 5", "Fix Mom's count", "Run all unit tests, then push"]) assert.equal(publicStep(t), t);
+  const hidden = {
+    "Fix the login exploit": "Fixing something", "Check League is closed": "Running checks", "Ask Samantha about rent": UNKNOWN,
+    "Read C:\\Users\\sam\\notes": "Reading and planning", "Build me@example.com": "Building something new", "Play 123456789012": "Playing the game to test it",
+    "Open 12 34 56 78": UNKNOWN, "Fix the password": "Fixing something", "": UNKNOWN,
+  };
+  for (const [t, want] of Object.entries(hidden)) assert.equal(publicStep(t), want, t);
+  assert.equal(publicStep(undefined), UNKNOWN);
+});
+
+test("a chat's state and step become a desk, and nothing else gets out", () => {
+  const office = new Office({ home, isAlive: (pid) => pid !== 9 });
+  const config = { by: "Miguel6680", desks: [{ name: "Hats", job: "Makes hats", chat: "s1" }] };
+  const look = () => { const r = office.report(config, T + 600_000); assert.ok(!JSON.stringify(r).includes(PRIVATE)); return r.desks[0]; };
+  assert.equal(look().state, "closed");
+
+  status(1, { sessionId: "s1", status: "busy", statusUpdatedAt: T });
+  writeFileSync(log("s1"), line("user", PRIVATE, T) + line("assistant", use("mcp__x__update_plan", { items: [
+    { content: "Build the new hat", status: "in_progress" }, { content: "Run unit tests", status: "pending" }] }), T + 1000));
+  assert.deepEqual([look().state, look().text, look().since], ["working", "Build the new hat", "2027-01-01T10:00:01Z"]);
+
+  // Half a line is left for the next look.
+  const next = line("assistant", use("mcp__x__update_plan", { advance: true }), T + 5000);
+  appendFileSync(log("s1"), next.slice(0, 40));
+  assert.equal(look().text, "Build the new hat");
+  appendFileSync(log("s1"), next.slice(40));
+  assert.equal(look().text, "Run unit tests");
+
+  // A new request makes the old step old.
+  appendFileSync(log("s1"), line("user", [{ type: "text", text: PRIVATE }], T + 6000));
+  assert.equal(look().text, UNKNOWN);
+
+  appendFileSync(log("s1"), line("assistant", use("mcp__x__wrap_up", { recap: PRIVATE, ask: PRIVATE }), T + 7000));
+  status(1, { sessionId: "s1", status: "idle", statusUpdatedAt: T + 8000 });
+  assert.equal(look().state, "waiting");
+  appendFileSync(log("s1"), line("user", PRIVATE, T + 9000) + line("assistant", use("mcp__x__wrap_up", { recap: PRIVATE }), T + 9500));
+  assert.deepEqual([look().state, look().text], ["idle", "Finished its last job"]);
+
+  status(1, { sessionId: "s1", status: "waiting", waitingFor: PRIVATE });
+  assert.equal(look().state, "waiting");
+  status(1, { sessionId: "s1", status: "something new" });
+  assert.equal(look().state, "closed");
+  rmSync(join(home, "sessions", "1.json"));
+  status(9, { sessionId: "s1", status: "busy" }); // left behind by a chat that is gone
+  assert.equal(look().state, "closed");
+  rmSync(join(home, "sessions", "9.json"));
+});
+
+test("reads the step lists of terminal chats too", () => {
+  const office = new Office({ home, isAlive: () => true });
+  const text = (id) => office.report({ by: "Miguel6680", desks: [{ name: "A", chat: id }] }, T).desks[0].text;
+  status(2, { sessionId: "s2", status: "busy" }); status(3, { sessionId: "s3", status: "busy" });
+  writeFileSync(log("s2"), line("user", PRIVATE, T) + line("assistant", use("TodoWrite", { todos: [{ content: "Fix the hat", status: "in_progress" }] }), T + 1));
+  writeFileSync(log("s3"), line("user", PRIVATE, T) + line("assistant", use("TaskCreate", { subject: "Build one sword" }), T + 1) + line("assistant", use("TaskUpdate", { taskId: "1", status: "in_progress" }), T + 2));
+  assert.equal(text("s2"), "Fix the hat"); assert.equal(text("s3"), "Build one sword");
+  for (const n of [2, 3]) rmSync(join(home, "sessions", `${n}.json`));
+});
+
+test("private-looking names and lines are refused", () => {
+  const report = (d) => checkReport({ by: "a", at: "", desks: [{ name: "A", job: "", state: "idle", text: "ok", ...d }] });
+  assert.throws(() => report({ name: "a@b.co" }), /email/);
+  assert.throws(() => report({ text: "in C:\\Users\\sam" }), /file path/);
+  assert.throws(() => report({ state: "sleeping" }), /not a state/);
+  assert.deepEqual(Object.keys(report({ folder: PRIVATE }).desks[0]), ["name", "job", "state", "text"]);
+});
+
+test("the page calls old news old, and never goes backwards", () => {
+  const at = new Date(T).toISOString(), report = { v: 1, by: "a", at, desks: [{ name: "A", state: "working", text: "x" }, { name: "B", state: "working", text: "y", seen: at }] };
+  const r = readReport(report, "a"), look = (i, later) => deskNow(r.desks[i], r, T + later).look;
+  assert.equal(look(0, QUIET - 1000), "working"); assert.equal(look(0, QUIET + 1000), "quiet");
+  assert.equal(look(1, QUIET + 1000), "working"); assert.equal(look(1, HAND_QUIET + 1000), "quiet");
+  for (const bad of [null, {}, { ...report, by: "b" }, { ...report, at: "soon" }, { ...report, desks: 4 }]) assert.equal(readReport(bad, "a"), null);
+  const late = { at: new Date(T + 1).toISOString() };
+  assert.equal(newer(r, late), late); assert.equal(newer(late, r), late); assert.equal(newer(undefined, r), r);
+});
+
+test("Rabbit and Miguel can each set up, send and leave, and main is untouched", () => {
+  const git = (cwd, ...a) => { const r = spawnSync("git", a, { cwd, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  for (const f of ["content", "tools", "package.json", ".gitignore"]) cpSync(join(ROOT, f), join(clone, f), { recursive: true });
+  git(dir, "init", "-q", "--bare", "-b", "main", remote);
+  git(clone, "init", "-q", "-b", "main"); git(clone, "add", "-A");
+  git(clone, "-c", "user.name=t", "-c", "user.email=real@example.com", "commit", "-qm", "start");
+  git(clone, "remote", "add", "origin", remote); git(clone, "push", "-q", "origin", "main");
+  git(clone, "config", "user.email", "real@example.com");
+  const main = git(remote, "rev-parse", "main");
+  status(process.pid, { sessionId: "s4", status: "busy", name: "Hat maker" });
+
+  for (const [by, file] of [["j-tsullivan", "one.local"], ["Miguel6680", "two.local"]]) {
+    const run = (...a) => {
+      const r = spawnSync(process.execPath, [join(clone, "tools/office.mjs"), ...a], { encoding: "utf8", env: { ...process.env, CLAUDE_CONFIG_DIR: home, AURA_OFFICE_CONFIG: join(clone, file), TEMP: temp, TMP: temp, TMPDIR: temp } });
+      return { code: r.status, out: r.stdout + r.stderr };
+    };
+    const ok = (...a) => { const r = run(...a); assert.equal(r.code, 0, r.out); return r.out; };
+    const live = () => JSON.parse(git(remote, "show", `office/${by}:office.json`));
+    assert.match(ok("chats"), /1 {2}Hat maker/);
+    assert.match(run("add", "Hats", "--chat", "1").out, /Say who this is for/);
+    assert.match(run("add", "Hats", "--chat", "nothing", "--by", by).out, /No open chat matches/);
+    ok("add", "Hats", "--job", "Makes hats", "--chat", "hat maker", "--by", by);
+    ok("add", "Folder", "--folder", join(dir, PRIVATE));
+    assert.match(ok("look"), /"state": "working"/);
+    ok("once");
+    assert.deepEqual(live().desks.map((d) => [d.name, d.state]), [["Hats", "working"], ["Folder", "closed"]]); // one chat never fills two desks
+    ok("remove", "Folder");
+    ok("say", "Codex", "Building a hat", "--state", "waiting");
+    assert.deepEqual(live().desks.map((d) => [d.name, d.state]), [["Hats", "working"], ["Codex", "waiting"]]);
+    assert.match(run("say", "Codex", "mail a@b.co").out, /email/);
+    assert.match(run("say", "Hats", "hello").out, /follows a chat by itself/);
+    assert.ok(!JSON.stringify(live()).includes(PRIVATE));
+    const who = git(remote, "log", "--format=%ae %ce", `office/${by}`);
+    assert.match(who, new RegExp(`^\\d+\\+${by}@users\\.noreply\\.github\\.com \\d+\\+${by}@users\\.noreply\\.github\\.com$`)); // one commit, no real address
+    assert.equal(git(clone, "status", "--porcelain"), "");
+    ok("leave");
+    assert.ok(!git(remote, "branch").includes(by));
+  }
+  assert.equal(git(remote, "rev-parse", "main"), main);
+  assert.ok(existsSync(join(clone, "one.local")) && readFileSync(join(clone, "two.local"), "utf8").includes("Miguel6680"));
+});

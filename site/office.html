@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Lootmaxxing - The office</title>
+<meta name="description" content="Every agent building Lootmaxxing has a desk here. See who is working, and on what.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg?v=__V__" type="image/svg+xml">
+<link rel="preload" href="grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=__V__">
+<link rel="stylesheet" href="office.css?v=__V__">
+<script type="module" src="office.js?v=__V__"></script>
+</head>
+<body class="office" data-app="__V__">
+<header>
+  <h1><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M2 7l10 9L20 1l8 15L38 7l-5 20H7zm6 23h24v3H8Z"/><path fill="#151612" d="M20 12l4 7-4 6-4-6Z"/></svg>The office</h1>
+  <nav><a href="./">Build journal</a></nav>
+  <p id="sync">Opening</p>
+</header>
+<main>
+  <noscript>Enable JavaScript to see the office.</noscript>
+  <div id="tally"></div>
+  <div id="rooms"></div>
+  <section id="board" aria-labelledby="board-title"><h2 id="board-title">Notice board</h2><p class="muted">The latest finished work, from the build journal</p><div id="notes"></div></section>
+  <p id="how" class="muted">Desks change by themselves. A change usually shows here in about a minute, and can take two or three.</p>
+</main>
+<p class="hidden" id="announce" role="status"></p>
+</body></html>

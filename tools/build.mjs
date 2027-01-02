@@ -55,7 +55,7 @@ export function build({ out = join(ROOT, "dist") } = {}) {
 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, "shots"), { recursive: true });
-  for (const f of readdirSync(site)) if (f !== "index.html") cpSync(join(site, f), join(out, f));
+  for (const f of readdirSync(site)) if (!f.endsWith(".html")) cpSync(join(site, f), join(out, f));
   // Only screenshots that belong to a published post are copied.
   for (const s of posts.flatMap((p) => p.shots)) cpSync(join(ROOT, file.shot(s.file)), join(out, "shots", s.file));
   const json = JSON.stringify(data);
@@ -65,6 +65,9 @@ export function build({ out = join(ROOT, "dist") } = {}) {
     .replaceAll("__V__", app)
     .replace("__DATA__", () => json.replace(/</g, "\\u003c"));
   writeFileSync(join(out, "index.html"), html);
+  writeFileSync(join(out, "office.html"), readFileSync(join(site, "office.html"), "utf8").replaceAll("__V__", app));
+  // Its modules carry the version too, so a browser never mixes old and new ones.
+  writeFileSync(join(out, "office.js"), readFileSync(join(site, "office.js"), "utf8").replace(/(from "\.\/[a-z-]+\.js)"/g, `$1?v=${app}"`));
   return { data, problems, out };
 }
 
