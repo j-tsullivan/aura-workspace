@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T08:55:49Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Leftover Soup",
+  "text": "You can now carry up to three bowls of soup that heal you in a fight. The Flexford shopkeeper sells them for gold. Also fixed: levels past 10 will stop being slow when Hushmoor opens.",
+  "shots": []
+}
