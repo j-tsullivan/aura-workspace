@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T09:15:26Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Gamepad support and a friendlier start",
+  "text": "Every window now works with a controller, your first gear puts itself on, and new players get told how to attack.",
+  "shots": []
+}
