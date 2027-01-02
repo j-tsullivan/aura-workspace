@@ -1,14 +1,14 @@
 // A made-up Claude home and a local bare remote stand in for a builder's PC and GitHub.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
 import { HAND_QUIET, QUIET, deskNow, newer, readReport } from "../site/office-data.js";
 import { beside, blocked, layout, route, step } from "../site/office-map.js";
 import { ROOT } from "../tools/lib/content.mjs";
-import { Office, UNKNOWN, checkReport, publicStep } from "../tools/lib/office.mjs";
+import { Office, RUNNING, UNKNOWN, held, checkReport, publicStep } from "../tools/lib/office.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "office-"));
 const home = join(dir, "claude"), clone = join(dir, "clone"), remote = join(dir, "remote.git"), temp = join(dir, "temp");
@@ -66,7 +66,7 @@ test("a chat's state and step become a desk, and nothing else gets out", () => {
   status(1, { sessionId: "s1", status: "idle", statusUpdatedAt: T + 8000 });
   assert.equal(look().state, "waiting");
   appendFileSync(log("s1"), line("user", PRIVATE, T + 9000) + line("assistant", use("mcp__x__wrap_up", { recap: PRIVATE }), T + 9500));
-  assert.deepEqual([look().state, look().text], ["idle", "Finished its last job"]);
+  assert.deepEqual([look().state, look().text], ["finished", "All its steps are done"]);
   assert.ok(look().steps.every((s) => s.state === "done"));
 
   status(1, { sessionId: "s1", status: "waiting", waitingFor: PRIVATE });
@@ -77,6 +77,55 @@ test("a chat's state and step become a desk, and nothing else gets out", () => {
   status(9, { sessionId: "s1", status: "busy" }); // left behind by a chat that is gone
   assert.equal(look().state, "closed");
   rmSync(join(home, "sessions", "9.json"));
+});
+
+test("a background command shows while it is alive, and only then", () => {
+  const alive = new Set(), office = new Office({ home, isAlive: () => true, isHeld: (p) => alive.has(p) });
+  const look = () => { const r = office.report({ by: "a", desks: [{ name: "Hats", job: "", chat: "bg" }] }, T + 600_000); assert.ok(!JSON.stringify(r).includes(PRIVATE)); return r.desks[0]; };
+  const plan = (...states) => use("mcp__x__update_plan", { items: states.map((s, i) => ({ content: `Play quest ${i + 1}`, status: s })) });
+  const start = (id, description, at) => line("assistant", [{ type: "tool_use", id, name: "Bash", input: { command: PRIVATE, description, run_in_background: true } }], at)
+    + line("user", [{ type: "tool_result", tool_use_id: id, content: PRIVATE }], at + 500, { toolUseResult: { backgroundTaskId: id, backgroundOutputPath: `${PRIVATE}/${id}` } });
+  const end = (ask) => line("assistant", use("mcp__x__wrap_up", { recap: PRIVATE, ...(ask && { ask }) }), T + 9000);
+
+  status(5, { sessionId: "bg", status: "idle", statusUpdatedAt: T + 9000 });
+  alive.add(`${PRIVATE}/r1`);
+  writeFileSync(log("bg"), line("user", PRIVATE, T) + line("assistant", plan("completed", "in_progress"), T + 1000) + start("r1", "Play ten test fights", T + 2000) + end());
+  assert.deepEqual([look().state, look().text, look().since], ["background", "Play ten test fights", "2027-01-01T10:00:02Z"]);
+  assert.deepEqual(look().steps.map((s) => s.state), ["done", "now"]); // the run is that step, still going
+
+  // It dies without a word in the log: no longer running, even if something else takes the file later.
+  alive.clear();
+  assert.deepEqual([look().state, look().text], ["finished", "All its steps are done"]);
+  alive.add(`${PRIVATE}/r1`);
+  assert.equal(look().state, "finished");
+
+  // A label that isn't plain stays private, and a question to its person still comes first.
+  alive.add(`${PRIVATE}/r2`);
+  appendFileSync(log("bg"), start("r2", PRIVATE, T + 10_000));
+  assert.deepEqual([look().state, look().text], ["background", RUNNING]);
+  appendFileSync(log("bg"), end(PRIVATE));
+  assert.deepEqual([look().state, look().doing], ["waiting", RUNNING]);
+
+  // While its own turn runs it is simply working, and steps never started don't count as finished.
+  status(5, { sessionId: "bg", status: "busy", statusUpdatedAt: T + 11_000 });
+  assert.equal(look().state, "working");
+  alive.clear();
+  appendFileSync(log("bg"), line("user", PRIVATE, T + 12_000) + line("assistant", plan("completed", "in_progress", "pending"), T + 13_000) + end());
+  status(5, { sessionId: "bg", status: "idle", statusUpdatedAt: T + 14_000 });
+  assert.deepEqual([look().state, look().text], ["idle", "Stopped with steps left"]);
+  rmSync(join(home, "sessions", "5.json"));
+});
+
+test("a real command is seen alive, and not after it is killed", { skip: process.platform !== "win32" && "only Windows can tell" }, async () => {
+  const path = join(dir, "run.output"), fd = openSync(path, "w");
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: ["ignore", fd, fd], windowsHide: true });
+  closeSync(fd);
+  const gone = new Promise((done) => child.on("exit", done));
+  assert.equal(held(path), true);
+  child.kill("SIGKILL"); await gone;
+  for (let i = 0; i < 50 && held(path); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(held(path), false);
+  assert.equal(held(join(dir, "never.output")), false);
 });
 
 test("reads the step lists of terminal chats too", () => {

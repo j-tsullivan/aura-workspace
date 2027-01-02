@@ -34,7 +34,12 @@ node tools/office.mjs say "Codex" "Building a new hat" --state working
 
 ## What gets published
 
-The desk's name and job as you typed them, its state (working, waiting, idle or closed), times, the step list the agent keeps, and the kind of thing it is doing right now, such as "Editing files". Chat text, chat titles, folders and prompts never leave your PC.
+The desk's name and job as you typed them, its state (working, running in the background, waiting, finished, idle or closed), times, the step list the agent keeps, and the kind of thing it is doing right now, such as "Editing files".
+
+- **Running in the background** means the agent's turn is over but a command it started is still alive, such as a long test or a wait for a free window. The reporter knows because Windows refuses to hand over the command's output file while anything still holds it. When the command ends or crashes, the desk changes within a minute or so. Only Windows can tell this; on other systems the desk never claims it.
+- **Finished** means the agent stopped with every step on its list done. **Idle** means it stopped with steps left, or had no list.
+
+ Chat text, chat titles, folders and prompts never leave your PC.
 
 A step is shown as written only if every word is on the plain word list in `tools/lib/office.mjs`. Otherwise only its opening part is shown, if that is plain, or a general line such as "Running checks", or "A step kept private". "Right now" comes only from the kind of tool in use, never from what was typed into it. Lines you write with `say` are shown as written, so keep them to the rules in [AGENTS.md](AGENTS.md).
 

@@ -5,8 +5,10 @@ import { walkView } from "./office-walk.js";
 const REPO = "j-tsullivan/aura-workspace";
 const LOOK = 65_000;          // GitHub lets a visitor ask 60 times an hour
 const NAMES = { "j-tsullivan": "Rabbit", Miguel6680: "Miguel" };
-const SHORT = { working: "Working", waiting: "Needs its person", idle: "Idle", closed: "Chat closed", quiet: "No recent news" };
-const LABEL = { working: "Working", waiting: "Waiting for its person", idle: "Idle", closed: "Chat closed", quiet: "No recent news" };
+const SHORT = { working: "Working", background: "Running in background", waiting: "Needs its person", finished: "Finished", idle: "Idle", closed: "Chat closed", quiet: "No recent news" };
+const LABEL = { working: "Working", background: "Running in the background", waiting: "Waiting for its person", finished: "Finished", idle: "Idle", closed: "Chat closed", quiet: "No recent news" };
+
+const BUSY = ["working", "background"]; // its turn may be over, but what it started is not
 
 const $ = (id) => document.getElementById(id);
 const app = document.body.dataset.app;
@@ -45,7 +47,7 @@ function says(d) {
   return [el("h3", {}, d.name), d.job && el("p", { class: "job" }, d.job),
     el("p", { class: "state" }, LABEL[d.look], !quiet && d.since && [" ", clock(d.since, "for")]),
     el("p", { class: "line" }, quiet ? `Last heard: ${d.text}` : d.text),
-    d.look === "working" && d.doing && el("p", { class: "doing" }, el("b", {}, "Right now: "), d.doing),
+    (d.look === "working" || d.look === "waiting") && d.doing && el("p", { class: "doing" }, el("b", {}, "Right now: "), d.doing),
     !quiet && stepList(d),
     el("p", { class: "seen" }, quiet ? "Last report " : "Checked ", clock(d.seen, "ago"))].filter(Boolean);
 }
@@ -76,11 +78,11 @@ function journalSays(b) {
 
 function draw() {
   if (!data) return;
-  const count = { working: 0, waiting: 0, idle: 0, closed: 0, quiet: 0 };
+  const count = { working: 0, background: 0, waiting: 0, finished: 0, idle: 0, closed: 0, quiet: 0 };
   const office = data.builders.map((b) => {
     const r = reports.get(b.id), desks = r?.desks.map((d) => deskNow(d, r)) ?? [];
     for (const d of desks) count[d.look]++;
-    return { b, desks, busy: desks.filter((d) => d.look === "working").length };
+    return { b, desks, busy: desks.filter((d) => BUSY.includes(d.look)).length };
   });
   if (view === "walk") drawWalk(office); else drawList(office);
   drawGo(office);
@@ -93,7 +95,7 @@ function drawList(office) {
   const rooms = office.map(({ b, desks, busy }, i) => {
     return { size: desks.length, node: el("section", { class: `room who-${i % 5} ${desks.length ? "open" : "dark"}`, "aria-label": `${nameOf(b)}'s room` },
       el("div", { class: "wall" }, el("h2", {}, nameOf(b)),
-        el("p", {}, desks.length ? `${busy} of ${desks.length} working` : "Empty for now")),
+        el("p", {}, desks.length ? `${busy} of ${desks.length} busy` : "Empty for now")),
       desks.length ? el("div", { class: "floor" }, desks.map((d) => desk(b, d))) : emptyRoom(b)) };
   });
   // Rooms with agents in them come first; builders keep their order otherwise.
@@ -112,8 +114,8 @@ const walk = walkView($("stage"), (hit) => {
 function drawWalk(now) {
   office = now;
   walk?.update(now.map(({ b, desks, busy }, i) => ({
-    id: b.id, name: nameOf(b), tone: i % 5, sign: desks.length ? `${busy} of ${desks.length} working` : "Not live yet",
-    desks: desks.map((d, n) => ({ name: d.name, job: d.job, look: d.look, label: SHORT[d.look], line: d.text, doing: d.look === "working" ? d.doing : "", steps: d.look === "quiet" ? [] : d.steps, art: i * 3 + n })),
+    id: b.id, name: nameOf(b), tone: i % 5, sign: desks.length ? `${busy} of ${desks.length} busy` : "Not live yet",
+    desks: desks.map((d, n) => ({ name: d.name, job: d.job, look: d.look, label: SHORT[d.look], line: d.text, doing: d.look === "working" || d.look === "waiting" ? d.doing : "", steps: d.look === "quiet" ? [] : d.steps, art: i * 3 + n })),
   })), finished().map((p) => ({ title: p.title, by: nameOf(data.builders.find((b) => b.id === p.by)), tone: whose(p) })));
 }
 function drawGo(now) {
@@ -139,12 +141,13 @@ function setView(want, keep) {
 for (const b of $("views").children) b.onclick = () => setView(b.dataset.view, true);
 
 function drawTally(count) {
-  const parts = [["working", "working"], ["waiting", "waiting for a person"], ["idle", "idle"], ["closed", "closed"], ["quiet", "with no recent news"]];
-  const tally = parts.filter(([k], i) => count[k] || i < 2).map(([k, label]) => el("span", { class: k }, el("b", {}, String(count[k])), ` ${label}`));
+  const busy = count.working + count.background; // "busy" is both: at work now, or something it started still is
+  const parts = [["busy", count.background ? `busy (${count.background} in the background)` : "busy"], ["waiting", "waiting for a person"], ["finished", "finished"], ["idle", "idle"], ["closed", "closed"], ["quiet", "with no recent news"]];
+  const tally = parts.filter(([k], i) => count[k] || !i).map(([k, label]) => el("span", { class: k }, el("b", {}, String(k === "busy" ? busy : count[k])), ` ${label}`));
   $("tally").replaceChildren(...tally);
-  const said = `${count.working} working, ${count.waiting} waiting for a person`;
+  const said = `${busy} busy, ${count.background} of them running in the background, ${count.waiting} waiting for a person`;
   if ($("announce").textContent !== said) $("announce").textContent = said;
-  document.title = `(${count.working}) Lootmaxxing - The office`;
+  document.title = `(${busy}) Lootmaxxing - The office`;
 }
 const finished = () => data.posts.filter((p) => p.kind === "done" || p.kind === "show").slice(0, 4);
 const whose = (p) => data.builders.findIndex((b) => b.id === p.by) % 5;

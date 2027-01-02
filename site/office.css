@@ -1,5 +1,5 @@
 /* The office: a calm, dark modern page. The journal keeps its own look. */
-body.office{color-scheme:dark;background:#1e252d;color:#e2e8ee;--gold:#8fbbe8;--dim:#a3b0bc;--line:#3c4854;--ok:#63cf96;--ask:#f0b94f;--rest:#8fb8de}
+body.office{color-scheme:dark;background:#1e252d;color:#e2e8ee;--gold:#8fbbe8;--dim:#a3b0bc;--line:#3c4854;--ok:#63cf96;--ask:#f0b94f;--rest:#8fb8de;--run:#55c8d8;--did:#bccf7e}
 .office .who-0{--accent:#e5a155}.office .who-1{--accent:#75adea}.office .who-2{--accent:#b795ea}.office .who-3{--accent:#6cc48f}.office .who-4{--accent:#ec8a66}
 .office h1,.office h2,.office h3{font-family:"Segoe UI",system-ui,sans-serif;color:#eef2f5;letter-spacing:-.01em}
 .office h1{font-size:25px}.office header{background:#262f38;border-color:#3c4854;height:64px}
@@ -10,7 +10,7 @@ body.office{color-scheme:dark;background:#1e252d;color:#e2e8ee;--gold:#8fbbe8;--
 #bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-bottom:14px}
 #tally{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:16px}
 #tally b{font-size:21px;font-weight:700}
-#tally .working b{color:var(--ok)}#tally .waiting b{color:var(--ask)}
+#tally .busy b{color:var(--ok)}#tally .finished b{color:var(--did)}#tally .waiting b{color:var(--ask)}
 #tally .idle,#tally .closed,#tally .quiet{color:var(--dim)}
 #go{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim)}
 #go button{padding:6px 12px;font-size:15px;font-weight:600;color:var(--accent)}
@@ -41,7 +41,7 @@ body.office{color-scheme:dark;background:#1e252d;color:#e2e8ee;--gold:#8fbbe8;--
 .state:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:currentColor;margin-right:8px}
 .desk .line{font-size:17px;font-weight:600;line-height:1.35;margin:3px 0 4px}
 .doing{color:#cbd5de}.seen{margin-top:auto;padding-top:8px}.desk .seen{font-size:13px}
-.working .state{color:var(--ok)}.waiting .state{color:var(--ask)}.idle .state{color:var(--rest)}.closed .state,.quiet .state{color:var(--dim)}
+.working .state{color:var(--ok)}.background .state{color:var(--run)}.finished .state{color:var(--did)}.waiting .state{color:var(--ask)}.idle .state{color:var(--rest)}.closed .state,.quiet .state{color:var(--dim)}
 .desk.waiting{border-color:#d99a1c;background:#39372f}.desk.quiet{border-style:dashed}.quiet .line,.closed .line{color:var(--dim)}
 .steps{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4}
 .steps li{position:relative;padding:3px 0 3px 24px;color:var(--dim)}

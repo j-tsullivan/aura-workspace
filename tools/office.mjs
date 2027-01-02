@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { findBuilder, main } from "./lib/cli.mjs";
 import { ROOT, publicText } from "./lib/content.mjs";
 import { identity } from "./lib/git.mjs";
-import { MAX, Office, checkReport, chatFor, openChats } from "./lib/office.mjs";
+import { MAX, STATES, Office, checkReport, chatFor, openChats } from "./lib/office.mjs";
 
 const usage = `Give your agents desks in the live office. OFFICE.md has the short guide.
 
@@ -19,7 +19,7 @@ const usage = `Give your agents desks in the live office. OFFICE.md has the shor
   node tools/office.mjs look                           exactly what would be public. Sends nothing
   node tools/office.mjs run                            keep your desks up to date until you stop it
   node tools/office.mjs once                           send one update and stop
-  node tools/office.mjs say "Codex" "Building a hat" [--state working|waiting|idle] [--job "..."]
+  node tools/office.mjs say "Codex" "Building a hat" [--state working|background|waiting|finished|idle] [--job "..."]
                                                        a desk you update by hand, for agents that aren't Claude Code
   node tools/office.mjs autostart on|off               Windows: start "run" by itself when you sign in
   node tools/office.mjs leave                          take your desks off the page
@@ -89,7 +89,7 @@ await main(usage, { by: text, job: text, chat: text, folder: text, state: text }
       const builder = need(), name = publicText("The desk's name", args[0], MAX.name), old = config.desks[find(config, name)];
       if (old && old.by !== "hand") throw new Error(`"${name}" follows a chat by itself. Use another name.`);
       const at = new Date().toISOString().replace(/\.\d+/, ""), state = v.state ?? "working", line = publicText("The line", args[1], MAX.text);
-      if (!["working", "waiting", "idle"].includes(state)) throw new Error("--state is working, waiting or idle.");
+      if (!STATES.slice(0, -1).includes(state)) throw new Error("--state is working, background, waiting, finished or idle.");
       put({ name, job: v.job ?? old?.job ?? "", by: "hand", state, text: line, since: old?.state === state && old.text === line ? old.since : at, seen: at });
       if (running(builder.id)) return void console.log("Saved. Your running office sends it within half a minute.");
       send(builder, new Office().report(config));

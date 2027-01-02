@@ -25,7 +25,7 @@ export function walkView(stage, card, lost) {
   stage.append(canvas, panel, hint);
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); on = false; lost?.(); });
 
-  const held = new Set(), tapped = new Set(), seat = paint.mesh(chair()), people = new Map(), ask = { tex: paint.picture(bubble()), mesh: paint.mesh(new Shape().picture(0, 0, 0, 0.3, 0.375)) };
+  const held = new Set(), tapped = new Set(), seat = paint.mesh(chair()), people = new Map(), ask = { waiting: paint.picture(bubble()), finished: paint.picture(bubble(true)), mesh: paint.mesh(new Shape().picture(0, 0, 0, 0.3, 0.375)) };
   let map = null, shape = "", rooms = [], noted = "", at = null, yaw = 0, pitch = -0.03, path = [], after = null, steer = false, on = false, frame = 0, last = 0, drew = 0, hit = null, bob = 0;
   let world = null, walls = [], seats = [], doors = [], board = null, view = null;
 
@@ -110,20 +110,20 @@ export function walkView(stage, card, lost) {
     for (const d of doors) paint.draw(d.low, undefined, d.tex[0]);
     for (const [i, s] of seats.entries()) {
       s.parts.forEach((m, k) => paint.draw(m, undefined, s.tex[k]));
-      const waiting = s.look === "waiting", here = s.look === "working" || waiting || s.look === "idle";
+      const waiting = s.look === "waiting", here = s.look !== "closed" && s.look !== "quiet";
       const base = times(shift(s.spot.x, 0, s.spot.y + (waiting ? 1.22 : 1.06)), turnY(waiting ? -2.5 : here ? 0 : 0.5));
       paint.draw(seat, base);
       if (!here) continue;
       const f = figure(s.art, s.look), p = t + i * 1.7, hinge = (x, y, z, turn) => times(base, times(shift(x, y, z), times(turn, shift(-x, -y, -z))));
       paint.draw(f.body, base);
-      paint.draw(f.head, hinge(0, 1.13, 0.02, s.look === "working" ? times(turnY(Math.sin(p * 0.5) * 0.28), turnX(-0.06 + Math.sin(p * 1.3) * 0.03)) : times(turnY(Math.sin(p * 0.35) * 0.4), turnX(0.04))));
+      paint.draw(f.head, hinge(0, 1.13, 0.02, s.look === "working" ? times(turnY(Math.sin(p * 0.5) * 0.28), turnX(-0.06 + Math.sin(p * 1.3) * 0.03)) : s.look === "background" ? times(turnY(-0.24 + Math.sin(p * 0.6) * 0.05), turnX(-0.05 + Math.sin(p * 0.45) * 0.02)) : times(turnY(Math.sin(p * 0.35) * 0.4), turnX(0.04))));
       paint.draw(f.left, s.look === "working" ? hinge(-0.18, 0.97, 0.03, turnX(Math.max(0, Math.sin(p * 11)) * 0.045)) : base);
       paint.draw(f.right, s.look === "working" ? hinge(0.18, 0.97, 0.03, turnX(Math.max(0, Math.sin(p * 11 + 2.6)) * 0.045)) : waiting ? hinge(0.18, 0.97, 0.03, turnZ(Math.sin(p * 4) * 0.14)) : base);
     }
     paint.see(true);
     for (const d of doors) paint.draw(d.high, undefined, d.tex[1]);
     paint.draw(world.clear);
-    for (const s of seats) if (s.look === "waiting") paint.draw(ask.mesh, times(shift(s.spot.x - 0.3, 2.1 + Math.sin(t * 2.4) * 0.04, s.spot.y + 0.9), turnY(-yaw)), ask.tex);
+    for (const s of seats) if (ask[s.look]) paint.draw(ask.mesh, times(shift(s.spot.x - (s.look === "waiting" ? 0.3 : 0.58), 2.1 + Math.sin(t * 2.4) * 0.04, s.spot.y + 0.9), turnY(-yaw)), ask[s.look]);
   }
   const lens = () => stage.clientHeight > stage.clientWidth ? 1.25 : 1.05;
 

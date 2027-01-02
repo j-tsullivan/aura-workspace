@@ -3,7 +3,7 @@ import { SURFACE, Shape, rgb } from "./office-gl.js";
 import { HIGH } from "./office-map.js";
 
 export const TONES = ["#d9882b", "#2878d8", "#8a55cf", "#2c9a5a", "#d65a34"];
-export const LAMPS = { working: "#2fbf71", waiting: "#ffb020", idle: "#6fa8dc", closed: "#8a94a0", quiet: "#8a94a0" };
+export const LAMPS = { working: "#2fbf71", background: "#35b8cb", finished: "#a9bf66", waiting: "#ffb020", idle: "#6fa8dc", closed: "#8a94a0", quiet: "#8a94a0" };
 const TRIM = "#232c36", WALL = "#64727f", DARK = "#171d24", WOODS = ["#7a5a3f", "#8f6b4a", "#a37c56", "#6b4f38", "#94734f"];
 const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
@@ -193,6 +193,10 @@ export function person(n, look) {
   const arm = (s, k, elbow, hand) => { const shoulder = [k * 0.178, 0.97, 0.03 + back]; s.limb(shoulder, elbow, 0.056, 0.045, shirt).limb(elbow, hand, 0.042, 0.032, sleeve).ball(hand[0], hand[1], hand[2], 0.037, 0.03, 0.046, skin); };
   if (waiting) { arm(left, -1, [-0.24, 0.72, -0.06], [-0.14, 0.64, -0.28]); arm(right, 1, [0.27, 1.2, 0], [0.24, 1.49, -0.02]); }
   else if (idle) { arm(left, -1, [-0.27, 0.72, 0.03], [-0.27, 0.7, -0.16]); arm(right, 1, [0.25, 0.76, -0.1], [0.1, 0.93, -0.24]); cup(right, 0.07, 0.9, -0.28, "#f4f4f4"); }
+  // Watching the screen, chin on one hand.
+  else if (look === "background") { arm(left, -1, [-0.27, 0.72, -0.05], [-0.16, 0.8, -0.36]); arm(right, 1, [0.2, 0.84, -0.33], [0.06, 1.1, -0.15]); }
+  // Hands resting on the desk, work done.
+  else if (look === "finished") { arm(left, -1, [-0.26, 0.75, -0.1], [-0.05, 0.8, -0.37]); arm(right, 1, [0.26, 0.75, -0.1], [0.05, 0.83, -0.38]); }
   else { arm(left, -1, [-0.25, 0.76, -0.13], [-0.12, 0.81, -0.42]); arm(right, 1, [0.25, 0.76, -0.13], [0.11, 0.81, -0.42]); }
   return { body, head, left, right };
 }
@@ -229,7 +233,7 @@ export const stepScreen = (d) => sheet(800, 448, (g, w, h) => {
   const off = d.look === "closed" || d.look === "quiet";
   g.fillStyle = off ? "#151b21" : "#212b35"; g.fillRect(0, 0, w, h);
   if (off) { g.fillStyle = "#77838f"; font(g, 40); g.textAlign = "center"; g.fillText(d.label, w / 2, h / 2 + 14); return; }
-  g.fillStyle = d.look === "waiting" ? "#8a5a00" : d.look === "working" ? "#1c7a48" : "#41698f"; g.fillRect(0, 0, w, 70);
+  g.fillStyle = { waiting: "#8a5a00", working: "#1c7a48", background: "#176d7a", finished: "#5f6f2e" }[d.look] ?? "#41698f"; g.fillRect(0, 0, w, 70);
   g.fillStyle = "#fff"; font(g, 38, 700); g.fillText(cut(g, d.label, w - 200), 28, 48);
   const done = d.steps.filter((s) => s.state === "done").length;
   if (d.steps.length) { font(g, 32); g.textAlign = "right"; g.fillText(`${done} of ${d.steps.length}`, w - 28, 47); g.textAlign = "left"; }
@@ -259,8 +263,10 @@ export const wallScreen = (notes) => sheet(1280, 540, (g, w, h) => {
   g.fillStyle = "#fff"; font(g, 62, 700); g.fillText("Finished lately", 48, 88);
   notes.slice(0, 4).forEach((n, i) => { const y = 160 + i * 98; g.fillStyle = TONES[n.tone] ?? "#889"; g.fillRect(48, y - 30, 12, 72); g.fillStyle = "#fff"; font(g, 42); g.fillText(cut(g, n.title, w - 140), 84, y); g.fillStyle = "#9fb0c0"; font(g, 30, 500); g.fillText(n.by, 84, y + 40); });
 });
-export const bubble = () => sheet(128, 160, (g) => {
-  g.fillStyle = "#ffb020"; g.beginPath(); g.arc(64, 62, 56, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, 106); g.lineTo(88, 106); g.lineTo(64, 156); g.fill();
+/** What floats over a desk: a question mark, or a tick for finished work. */
+export const bubble = (tick) => sheet(128, 160, (g) => {
+  g.fillStyle = tick ? "#a9bf66" : "#ffb020"; g.beginPath(); g.arc(64, 62, 56, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, 106); g.lineTo(88, 106); g.lineTo(64, 156); g.fill();
+  if (tick) { g.strokeStyle = "#23290f"; g.lineWidth = 15; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(38, 64); g.lineTo(57, 84); g.lineTo(92, 42); g.stroke(); return; }
   g.fillStyle = "#2b1c00"; font(g, 88, 800); g.textAlign = "center"; g.fillText("?", 64, 94);
 });
 /** Outside the windows: dusk over hills and a small town with its lights coming on. */

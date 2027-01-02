@@ -2,7 +2,7 @@
 const MIN = 60_000;
 export const QUIET = 12 * MIN;      // the reporter speaks at least every 4 minutes, so this is several missed turns
 export const HAND_QUIET = 45 * MIN; // desks updated by hand speak less often
-const STATES = ["working", "waiting", "idle", "closed"];
+const STATES = ["working", "background", "waiting", "finished", "idle", "closed"];
 
 const words = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
 const time = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null;

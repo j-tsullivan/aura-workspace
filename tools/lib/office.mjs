@@ -1,11 +1,11 @@
 // What a desk in the office may say, and how Claude Code chats on this PC become desks.
 // Only fixed names, a state and a cleaned step title ever leave the PC. Chat text is never read into a report.
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, readSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readdirSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { publicText } from "./content.mjs";
 
-export const STATES = ["working", "waiting", "idle", "closed"];
+export const STATES = ["working", "background", "waiting", "finished", "idle", "closed"];
 export const MAX = { desks: 24, name: 24, job: 60, text: 90, steps: 12 };
 
 /* ---------- step titles ---------- */
@@ -68,6 +68,7 @@ const GENERAL = [
   ["Waiting for a turn", "wait hold"],
 ].map(([line, words]) => [line, new Set(words.split(" "))]);
 export const UNKNOWN = "No step shared";
+export const RUNNING = "A command is still running";
 
 export const HIDDEN = "A step kept private";
 
@@ -105,6 +106,18 @@ export function openChats(home = claudeHome(), isAlive = alive) {
   }).sort((a, b) => b.since - a.since);
 }
 
+/**
+ * Is a background command still alive? Its shell, and everything it started, keeps the command's output file open
+ * until the last of them has ended, however it ended. Asking Windows for the file with no sharing is refused while
+ * anyone holds it. If it opens, nobody does, and it is closed again at once. Process lists can't answer this: Git Bash
+ * loses the link between a command and the chat that started it, and chats keep spare shells that do nothing.
+ * Other systems have no such refusal, so there a command is never claimed to be running.
+ */
+export function held(path) {
+  if (process.platform !== "win32") return false;
+  try { closeSync(openSync(path, constants.O_RDONLY | 0x10000000)); return false; } catch (e) { return e.code === "EBUSY"; }
+}
+
 // What it is doing this minute, told only from the kind of tool it uses, never from what it typed there.
 const DOING = [
   [/roblox|studio/i, "Working in Roblox Studio"], [/^(Edit|Write|NotebookEdit)$/, "Editing files"], [/^(Read|Grep|Glob)$/, "Reading files"],
@@ -120,7 +133,7 @@ const ONE_LOOK = 32 * 1024 * 1024;
 
 /** Follows one chat's log for its step list and for a question to its person. Keeps nothing else. */
 export class Steps {
-  constructor(path) { Object.assign(this, { path, at: null, items: [], step: null, stepAt: 0, asks: false, finished: false, asked: 0, last: [], doing: null }); }
+  constructor(path) { Object.assign(this, { path, at: null, items: [], step: null, stepAt: 0, asks: false, finished: false, asked: 0, last: [], doing: null, labels: new Map(), runs: new Map() }); }
 
   read() {
     const fd = openSync(this.path, "r");
@@ -150,11 +163,16 @@ export class Steps {
     const t = Date.parse(o.timestamp) || 0, content = o.message?.content;
     const parts = typeof content === "string" ? [{ type: "text" }] : Array.isArray(content) ? content : [];
     if (o.type === "user") {
+      // A command sent to the background: remember its output file and the agent's own short label for it.
+      const run = o.toolUseResult, from = parts.find((p) => p.type === "tool_result")?.tool_use_id;
+      if (run?.backgroundTaskId && run.backgroundOutputPath) this.runs.set(run.backgroundTaskId, { path: run.backgroundOutputPath, label: this.labels.get(from) ?? "", at: t });
+      this.labels.delete(from);
       if (!o.isMeta && parts.some((p) => p.type === "text")) { this.asks = this.finished = false; this.asked = t; this.doing = null; }
       return;
     }
-    for (const { type, name = "", input = {} } of parts) {
+    for (const { type, id, name = "", input = {} } of parts) {
       if (type !== "tool_use") continue;
+      if (input.description && /^(Bash|PowerShell)$/.test(name)) this.labels.set(id, input.description);
       this.doing = DOING.find(([re]) => re.test(name))?.[1] ?? this.doing;
       if (/(^|__)update_plan$/.test(name)) this.plan(input);
       else if (name === "TodoWrite" && Array.isArray(input.todos)) this.items = input.todos.map((i) => ({ ...i }));
@@ -163,13 +181,24 @@ export class Steps {
         this.items.push({ content: input.subject, status: "pending" });
       } else if (name === "TaskUpdate") { const i = this.items[Number(input.taskId) - 1]; if (i && input.status) i.status = input.status; }
       else if (/(^|__)wrap_up$/.test(name)) { this.asks = Boolean(input.ask || input.blocked); this.finished = true;
-        if (this.items.length) this.last = this.items.filter((i) => i.status !== "pending").map((i) => ({ ...i, status: "completed" }));
+        // Wrapping up completes the step in hand. Steps never started stay open, and the job doesn't count as finished.
+        if (this.items.length) this.last = this.items.filter((i) => !i.old).map((i) => ({ ...i, held: i.status === "in_progress", status: i.status === "in_progress" ? "completed" : i.status }));
         this.items = [];
       }
       else continue;
       const step = this.items.find((i) => i.status === "in_progress")?.content ?? null;
       if (step !== this.step) { this.step = step; this.stepAt = t; }
     }
+  }
+
+  /** The list to show once the turn is over, and whether everything on it is done. */
+  rest() { const open = this.items.filter((i) => !i.old); return open.length ? open : this.last; }
+  get complete() { const list = this.rest(); return list.length ? list.every((i) => i.status === "completed") : this.finished; }
+
+  /** Background commands that are alive now. One that has ended never comes back, so it is forgotten. */
+  running(isHeld) {
+    for (const [id, run] of this.runs) if (!isHeld(run.path)) this.runs.delete(id);
+    return [...this.runs.values()];
   }
 
   plan({ items, advance, done, start }) {
@@ -193,7 +222,7 @@ const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+/, "");
 
 /** Remembers each chat between looks, so a look costs almost nothing. */
 export class Office {
-  constructor({ home = claudeHome(), isAlive } = {}) { Object.assign(this, { home, isAlive, logs: new Map(), closed: new Map() }); }
+  constructor({ home = claudeHome(), isAlive, isHeld = held } = {}) { Object.assign(this, { home, isAlive, isHeld, logs: new Map(), closed: new Map() }); }
 
   log(session) {
     if (!this.logs.has(session)) {
@@ -224,8 +253,16 @@ export class Office {
       return { ...base, state: "working", text: publicStep(step), since: step ? iso(Math.max(log.stepAt, chat.since)) : since, steps: step ? publicSteps(log.items) : [], doing: log?.doing };
     }
     if (chat.status !== "idle") return { ...base, state: "closed", text: "Can't tell what it's doing" };
-    if (log?.asks && log.asked >= chat.asked - 60_000) return { ...base, state: "waiting", text: "Has a question for its person", since, steps: publicSteps(log.last) };
-    return { ...base, state: "idle", text: log?.finished ? "Finished its last job" : "Nothing to do right now", since, steps: log ? publicSteps(log.last) : [] };
+    const runs = log?.running(this.isHeld) ?? [], more = runs.length && { doing: RUNNING };
+    if (log?.asks && log.asked >= chat.asked - 60_000) return { ...base, state: "waiting", text: "Has a question for its person", since, steps: publicSteps(log.rest()), ...more };
+    if (runs.length) {
+      const run = runs.at(-1), label = publicStep(run.label);
+      // The command is why the turn's last step isn't over yet, whatever the wrap-up ticked off.
+      const steps = log.rest().map((i) => i.held ? { ...i, status: "in_progress" } : i);
+      return { ...base, state: "background", text: label === UNKNOWN ? RUNNING : label, since: iso(run.at || chat.since || now), steps: publicSteps(steps) };
+    }
+    if (log?.complete) return { ...base, state: "finished", text: log.rest().length ? "All its steps are done" : "Finished its last job", since, steps: publicSteps(log.rest()) };
+    return { ...base, state: "idle", text: log?.rest().length ? "Stopped with steps left" : "Nothing to do right now", since, steps: log ? publicSteps(log.rest()) : [] };
   }
 
   report(config, now = Date.now()) {
@@ -240,7 +277,7 @@ export function checkReport({ by, at, desks }) {
   return {
     v: 1, by, at,
     desks: desks.map((d) => {
-      if (!STATES.includes(d.state)) throw new Error(`"${d.state}" is not a state. Use ${STATES.slice(0, 3).join(", ")}.`);
+      if (!STATES.includes(d.state)) throw new Error(`"${d.state}" is not a state. Use ${STATES.slice(0, -1).join(", ")}.`);
       return {
         name: publicText("The desk's name", d.name, MAX.name), job: publicText("The job", d.job, MAX.job, { optional: true }),
         state: d.state, text: publicText("The line", d.text, MAX.text),
