@@ -110,7 +110,7 @@ async function json(url, options) {
 async function lookAtDesks() {
   if (Date.now() >= limitedUntil) {
     try {
-      const refs = await json(`https://api.github.com/repos/${REPO}/git/matching-refs/heads/office/`, { cache: "no-store" });
+      const refs = await json(`https://api.github.com/repos/${REPO}/git/matching-refs/heads/office/?t=${Date.now()}`, { cache: "no-store" }); // a plain repeat can get an answer up to a minute old
       const on = new Map(refs.map((r) => [r.ref.slice("refs/heads/office/".length), r.object.sha]));
       for (const id of reports.keys()) if (!on.has(id)) { reports.delete(id); shas.delete(id); } // moved out
       await Promise.all(data.builders.filter((b) => on.has(b.id) && shas.get(b.id) !== on.get(b.id)).map(async (b) => {

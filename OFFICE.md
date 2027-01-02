@@ -40,7 +40,7 @@ The line comes from the step list the agent keeps. It is shown as written only i
 
 ## How it works
 
-`run` looks at Claude Code's small status files every 10 seconds and pushes one file to your own `office/<builder>` branch when something changes, or every 4 minutes to say it's still there. Each push replaces the last, so it adds nothing to `main` and starts no page build. Open pages look every 65 seconds, so a change usually shows in one to two minutes, now and then closer to three. After 12 minutes without a report, a desk says "No recent news".
+`run` looks at Claude Code's small status files every 10 seconds and pushes one file to your own `office/<builder>` branch when something changes, or every 4 minutes to say it's still there. Each push replaces the last, so it adds nothing to `main` and starts no page build. Open pages look every 65 seconds, so a change usually shows in about a minute, two at most when all is well. After 12 minutes without a report, a desk says "No recent news".
 
 GitHub allows 60 looks an hour per internet connection. If several pages are open on one connection, they switch to a slower way until the hour is up, and say "Slower for now".
 
