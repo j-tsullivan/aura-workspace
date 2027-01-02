@@ -29,6 +29,7 @@ test("step titles show only when every word is plain", () => {
   const hidden = {
     "Fix the login exploit": "Fixing something", "Check League is closed": "Running checks", "Ask Samantha about rent": UNKNOWN,
     "Read C:\\Users\\sam\\notes": "Reading and planning", "Build me@example.com": "Building something new", "Play 123456789012": "Playing the game to test it",
+    "Build the new hat, Samantha wants it": "Build the new hat", "Test the exploit, then push": "Running checks",
     "Open 12 34 56 78": UNKNOWN, "Fix the password": "Fixing something", "": UNKNOWN,
   };
   for (const [t, want] of Object.entries(hidden)) assert.equal(publicStep(t), want, t);
@@ -46,6 +47,10 @@ test("a chat's state and step become a desk, and nothing else gets out", () => {
     { content: "Build the new hat", status: "in_progress" }, { content: "Run unit tests", status: "pending" }] }), T + 1000));
   assert.deepEqual([look().state, look().text, look().since], ["working", "Build the new hat", "2027-01-01T10:00:01Z"]);
 
+  assert.deepEqual(look().steps, [{ text: "Build the new hat", state: "now" }, { text: "Run unit tests", state: "next" }]);
+  appendFileSync(log("s1"), line("assistant", use("Bash", { command: PRIVATE, description: PRIVATE }), T + 2000));
+  assert.equal(look().doing, "Running a command");
+
   // Half a line is left for the next look.
   const next = line("assistant", use("mcp__x__update_plan", { advance: true }), T + 5000);
   appendFileSync(log("s1"), next.slice(0, 40));
@@ -62,6 +67,7 @@ test("a chat's state and step become a desk, and nothing else gets out", () => {
   assert.equal(look().state, "waiting");
   appendFileSync(log("s1"), line("user", PRIVATE, T + 9000) + line("assistant", use("mcp__x__wrap_up", { recap: PRIVATE }), T + 9500));
   assert.deepEqual([look().state, look().text], ["idle", "Finished its last job"]);
+  assert.ok(look().steps.every((s) => s.state === "done"));
 
   status(1, { sessionId: "s1", status: "waiting", waitingFor: PRIVATE });
   assert.equal(look().state, "waiting");
@@ -151,12 +157,12 @@ test("every desk and the notice board can be walked to, however many desks there
     for (const [goal, want] of [...map.spots.map((s, i) => [s.front, { spot: i }]), [map.board.front, { board: true }], ...map.rooms.map((r) => [r.inside, undefined])]) {
       // Walk it the way the page does, in small steps, so corners that only look clear are caught.
       let at = { ...map.start };
-      for (const p of route(map, at, goal)) for (let n = 0; n < 2000 && Math.hypot(p.x - at.x, p.y - at.y) > 5; n++) {
+      for (const p of route(map, at, goal)) for (let n = 0; n < 2000 && Math.hypot(p.x - at.x, p.y - at.y) > 0.03; n++) {
         const d = Math.hypot(p.x - at.x, p.y - at.y);
-        at = step(map, at, (p.x - at.x) / d * 4, (p.y - at.y) / d * 4);
+        at = step(map, at, (p.x - at.x) / d * 0.04, (p.y - at.y) / d * 0.04);
       }
-      assert.ok(Math.hypot(goal.x - at.x, goal.y - at.y) < 8, `reached ${JSON.stringify(goal)} of ${sizes}`);
-      if (want) assert.deepEqual(beside(map, at), want);
+      assert.ok(Math.hypot(goal.x - at.x, goal.y - at.y) < 0.1, `reached ${JSON.stringify(goal)} of ${sizes}`);
+      if (want) { const face = want.board ? map.board.face : map.spots[want.spot].face; assert.deepEqual(beside(map, at, Math.atan2(face.x - at.x, at.y - face.y)), want); }
     }
   }
 });
@@ -164,7 +170,7 @@ test("every desk and the notice board can be walked to, however many desks there
 test("walls hold, and a click inside one goes as near as it can", () => {
   const map = layout([{ id: "a", desks: [] }, { id: "b", desks: [{}, {}] }]);
   let at = map.start;
-  for (const [dx, dy] of [[0, 9000], [-9000, 0], [0, -9000], [9000, 0]]) { at = step(map, at, dx, dy); assert.ok(!blocked(map, at.x, at.y)); }
-  assert.ok(at.x < map.w && at.y > map.depth);
-  for (const goal of [{ x: -50, y: -50 }, { x: 5, y: 5 }, { x: map.w + 400, y: 300 }]) { const last = route(map, map.start, goal).at(-1); assert.ok(last && !blocked(map, last.x, last.y)); }
+  for (const [dx, dy] of [[0, 90], [-90, 0], [0, -90], [90, 0]]) { at = step(map, at, dx, dy); assert.ok(!blocked(map, at.x, at.y)); }
+  assert.ok(at.x < map.w && at.y > 0);
+  for (const goal of [{ x: -50, y: -50 }, { x: 5, y: 5 }, { x: map.w + 4, y: 3 }]) { const last = route(map, map.start, goal).at(-1); assert.ok(last && !blocked(map, last.x, last.y)); }
 });

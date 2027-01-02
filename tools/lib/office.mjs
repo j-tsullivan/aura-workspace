@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { publicText } from "./content.mjs";
 
 export const STATES = ["working", "waiting", "idle", "closed"];
-export const MAX = { desks: 24, name: 24, job: 60, text: 90 };
+export const MAX = { desks: 24, name: 24, job: 60, text: 90, steps: 12 };
 
 /* ---------- step titles ---------- */
 
@@ -47,6 +47,13 @@ people places home sky sun rain snow grass hill cliff cabin farm well stairs roo
 emote emotes outfit outfits hair cape capes gloves ring rings necklace belt pants shirt mask trail sparkle sparkles sparks rarity roll rolls odds price prices
 bar bars counter timer score scores tutorial tips tooltip tooltips title titles badge badges leaderboard party mail auction bank vendor craft crafting cooking fishing mining
 swing swings jump jumps roll block blocks combo cooldown cooldowns stun slam wave waves phase phases enrage minion minions bosses' loading lag smooth
+fall counts turns closed props worn news shows left follow rejoining come normal unchanged workspace saw went who sent yes joined makes missing ones leftover
+found showed saved leave stack moves return box shared stand press far away catch her his him ways red blue green aside hidden end bite down asked professional tricks brief ours openings
+buy clashes description overlapping leftovers rule baseline accepted clears uses draws interrupt limit ok pair wants looping wrong confusing don't dizzy i measurements
+clearly going moving changing desktop repaired they're used standing tries goal overlap values done quiet monitor jobs sheet beg begging thief interrupted since keeping current rebuilt weak flat
+slippery mode fails updating findings marks early taps warning climbing boosts ordinary break returns widen handoff settings gamepad controller controls keyboard mouse touch support friendlier
+soup leftover welcome intro logo particles lighting animate animated rig texture textures mesh meshes sleeve sleeves collar chestplate legs feet head heads arms
+rabbit miguel dabberdoug fights github include modern specific art everyone between outside inside
 `.trim().split(/\s+/));
 WORDS.delete("key"); // "key" could hint at the other kind of key
 
@@ -62,14 +69,19 @@ const GENERAL = [
 ].map(([line, words]) => [line, new Set(words.split(" "))]);
 export const UNKNOWN = "No step shared";
 
+export const HIDDEN = "A step kept private";
+
 export function publicStep(title) {
   const text = String(title ?? "").normalize("NFKC").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
   if (!text) return UNKNOWN;
   const tokens = text.toLowerCase().match(/[\p{L}\p{N}_']+/gu) ?? [];
   const known = (w) => /^\d{1,3}$/.test(w) || WORDS.has(w) || WORDS.has(w.replace(/'s$|'$/, "")) ;
-  if (tokens.length && text.length <= MAX.text && /^[\p{L}\p{N} ,.:;!?'&()+-]+$/u.test(text) && tokens.every(known) && !/\d[\s().-]*\d[\s().-]*\d[\s().-]*\d/.test(text)) {
+  if (tokens.length && text.length <= MAX.text && /^[\p{L}\p{N} #,.:;!?'&()+-]+$/u.test(text) && tokens.every(known) && !/\d[\s().-]*\d[\s().-]*\d[\s().-]*\d/.test(text)) {
     return text[0].toUpperCase() + text.slice(1);
   }
+  // The opening part can often stand alone: "Build the new hat, as <someone> asked" becomes "Build the new hat".
+  const opening = text.split(/\s*[,:;(]\s*|\.\s+/)[0];
+  if (opening !== text && opening.split(" ").length > 1) { const safe = publicStep(opening); if (safe.toLowerCase() === opening.toLowerCase()) return safe; }
   for (const w of tokens) for (const [line, words] of GENERAL) if (words.has(w)) return line;
   return UNKNOWN;
 }
@@ -93,12 +105,22 @@ export function openChats(home = claudeHome(), isAlive = alive) {
   }).sort((a, b) => b.since - a.since);
 }
 
+// What it is doing this minute, told only from the kind of tool it uses, never from what it typed there.
+const DOING = [
+  [/roblox|studio/i, "Working in Roblox Studio"], [/^(Edit|Write|NotebookEdit)$/, "Editing files"], [/^(Read|Grep|Glob)$/, "Reading files"],
+  [/^(Bash|PowerShell)$|terminal/, "Running a command"], [/browser|chrome/i, "Looking at a web page"], [/^Web(Search|Fetch)$/, "Looking something up"],
+  [/^(Agent|Task|Workflow)$/, "Working with a helper"], [/^SendMessage$|send_message$/, "Messaging another agent"], [/image|generate/i, "Making a picture"],
+];
+const STEP = { completed: "done", in_progress: "now", pending: "next" };
+/** The step list as the public may see it. */
+const publicSteps = (items) => items.filter((i) => !i.old && STEP[i.status]).slice(0, MAX.steps).map((i) => { const text = publicStep(i.content); return { text: text === UNKNOWN ? HIDDEN : text, state: STEP[i.status] }; });
+
 const FIRST_LOOK = 24 * 1024 * 1024; // logs can pass 100 MB, so start near the end and then read only what is new
 const ONE_LOOK = 32 * 1024 * 1024;
 
 /** Follows one chat's log for its step list and for a question to its person. Keeps nothing else. */
 export class Steps {
-  constructor(path) { Object.assign(this, { path, at: null, items: [], step: null, stepAt: 0, asks: false, finished: false, asked: 0 }); }
+  constructor(path) { Object.assign(this, { path, at: null, items: [], step: null, stepAt: 0, asks: false, finished: false, asked: 0, last: [], doing: null }); }
 
   read() {
     const fd = openSync(this.path, "r");
@@ -128,18 +150,22 @@ export class Steps {
     const t = Date.parse(o.timestamp) || 0, content = o.message?.content;
     const parts = typeof content === "string" ? [{ type: "text" }] : Array.isArray(content) ? content : [];
     if (o.type === "user") {
-      if (!o.isMeta && parts.some((p) => p.type === "text")) { this.asks = this.finished = false; this.asked = t; }
+      if (!o.isMeta && parts.some((p) => p.type === "text")) { this.asks = this.finished = false; this.asked = t; this.doing = null; }
       return;
     }
     for (const { type, name = "", input = {} } of parts) {
       if (type !== "tool_use") continue;
+      this.doing = DOING.find(([re]) => re.test(name))?.[1] ?? this.doing;
       if (/(^|__)update_plan$/.test(name)) this.plan(input);
       else if (name === "TodoWrite" && Array.isArray(input.todos)) this.items = input.todos.map((i) => ({ ...i }));
       else if (name === "TaskCreate") {
         if (this.items.length && this.items.every((i) => i.status === "completed")) this.items.forEach((i) => { i.old = true; });
         this.items.push({ content: input.subject, status: "pending" });
       } else if (name === "TaskUpdate") { const i = this.items[Number(input.taskId) - 1]; if (i && input.status) i.status = input.status; }
-      else if (/(^|__)wrap_up$/.test(name)) { this.asks = Boolean(input.ask || input.blocked); this.finished = true; this.items = []; }
+      else if (/(^|__)wrap_up$/.test(name)) { this.asks = Boolean(input.ask || input.blocked); this.finished = true;
+        if (this.items.length) this.last = this.items.filter((i) => i.status !== "pending").map((i) => ({ ...i, status: "completed" }));
+        this.items = [];
+      }
       else continue;
       const step = this.items.find((i) => i.status === "in_progress")?.content ?? null;
       if (step !== this.step) { this.step = step; this.stepAt = t; }
@@ -154,7 +180,7 @@ export class Steps {
     if (start) set(this.items[start - 1], "in_progress");
   }
 }
-const MARKS = ['"type":"user"', "update_plan", "wrap_up", "TodoWrite", "TaskCreate", "TaskUpdate"].map((s) => Buffer.from(s));
+const MARKS = ['"type":"user"', '"tool_use"'].map((s) => Buffer.from(s));
 
 const same = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
 
@@ -195,11 +221,11 @@ export class Office {
     if (chat.status === "busy") {
       // A step left over from before the latest request isn't what it's doing now.
       const step = log?.step && log.stepAt >= log.asked ? log.step : null;
-      return { ...base, state: "working", text: publicStep(step), since: step ? iso(Math.max(log.stepAt, chat.since)) : since };
+      return { ...base, state: "working", text: publicStep(step), since: step ? iso(Math.max(log.stepAt, chat.since)) : since, steps: step ? publicSteps(log.items) : [], doing: log?.doing };
     }
     if (chat.status !== "idle") return { ...base, state: "closed", text: "Can't tell what it's doing" };
-    if (log?.asks && log.asked >= chat.asked - 60_000) return { ...base, state: "waiting", text: "Has a question for its person", since };
-    return { ...base, state: "idle", text: log?.finished ? "Finished its last job" : "Nothing to do right now", since };
+    if (log?.asks && log.asked >= chat.asked - 60_000) return { ...base, state: "waiting", text: "Has a question for its person", since, steps: publicSteps(log.last) };
+    return { ...base, state: "idle", text: log?.finished ? "Finished its last job" : "Nothing to do right now", since, steps: log ? publicSteps(log.last) : [] };
   }
 
   report(config, now = Date.now()) {
@@ -219,6 +245,11 @@ export function checkReport({ by, at, desks }) {
         name: publicText("The desk's name", d.name, MAX.name), job: publicText("The job", d.job, MAX.job, { optional: true }),
         state: d.state, text: publicText("The line", d.text, MAX.text),
         ...(d.since && { since: d.since }), ...(d.seen && { seen: d.seen }),
+        ...(d.doing && { doing: publicText("What it's doing", d.doing, MAX.text) }),
+        ...(d.steps?.length && { steps: d.steps.slice(0, MAX.steps).map((s) => {
+          if (!["done", "now", "next"].includes(s.state)) throw new Error("A step is done, now or next.");
+          return { text: publicText("A step", s.text, MAX.text), state: s.state };
+        }) }),
       };
     }),
   };

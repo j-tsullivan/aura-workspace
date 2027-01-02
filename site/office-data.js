@@ -13,7 +13,8 @@ export function readReport(raw, by) {
   return {
     by, at: raw.at,
     desks: raw.desks.slice(0, 24).filter((d) => d && words(d.name, 24) && STATES.includes(d.state)).map((d) => ({
-      name: words(d.name, 24), job: words(d.job, 60), state: d.state, text: words(d.text, 90), since: time(d.since), seen: time(d.seen),
+      name: words(d.name, 24), job: words(d.job, 60), state: d.state, text: words(d.text, 90), since: time(d.since), seen: time(d.seen), doing: words(d.doing, 90),
+      steps: (Array.isArray(d.steps) ? d.steps : []).slice(0, 12).filter((s) => s && words(s.text, 90) && ["done", "now", "next"].includes(s.state)).map((s) => ({ text: words(s.text, 90), state: s.state })),
     })),
   };
 }
@@ -22,7 +23,9 @@ export function readReport(raw, by) {
 export function deskNow(desk, report, now = Date.now()) {
   const seen = desk.seen ?? report.at;
   const quiet = now - Date.parse(seen) > (desk.seen ? HAND_QUIET : QUIET);
-  return { ...desk, seen, look: quiet ? "quiet" : desk.state };
+  // With no step to name, the kind of work it is doing says more.
+  const told = desk.state === "working" && desk.text === "No step shared" && desk.doing ? { text: desk.doing, doing: "" } : {};
+  return { ...desk, ...told, seen, look: quiet ? "quiet" : desk.state };
 }
 
 /** Newer wins: a slow cache may hand back an older copy. */

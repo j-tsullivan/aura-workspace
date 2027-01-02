@@ -1,5 +1,4 @@
 import { deskNow, newer, readReport } from "./office-data.js";
-import { creature } from "./office-art.js";
 import { walkView } from "./office-walk.js";
 // Every string from a report or post goes in through textContent or setAttribute. Nothing here parses HTML.
 
@@ -16,6 +15,7 @@ const reports = new Map();    // builder id -> newest report
 const shas = new Map();       // builder id -> commit that report came from
 const drawn = new Map();      // desk key -> { json, node }
 let view = "walk";            // or "list"
+let office = [];
 let misses = 0, limitedUntil = 0, lastLook = 0, lastPage = 0, first = true;
 
 function el(tag, props = {}, ...kids) {
@@ -37,29 +37,34 @@ const nameOf = (b) => NAMES[b.id] ?? b.name;
 
 /* ---------- drawing ---------- */
 
+const STEP = { done: "Done", now: "Doing now", next: "Still to do" };
+const stepList = (d) => d.steps.length > 0 && el("ol", { class: "steps", "aria-label": "Its steps" }, d.steps.map((s) => el("li", { class: s.state }, el("span", { class: "hidden" }, `${STEP[s.state]}: `), s.text)));
+
 function says(d) {
   const quiet = d.look === "quiet";
   return [el("h3", {}, d.name), d.job && el("p", { class: "job" }, d.job),
     el("p", { class: "state" }, LABEL[d.look], !quiet && d.since && [" ", clock(d.since, "for")]),
     el("p", { class: "line" }, quiet ? `Last heard: ${d.text}` : d.text),
-    el("p", { class: "seen" }, quiet ? "Last report " : "Checked ", clock(d.seen, "ago"))];
+    d.look === "working" && d.doing && el("p", { class: "doing" }, el("b", {}, "Right now: "), d.doing),
+    !quiet && stepList(d),
+    el("p", { class: "seen" }, quiet ? "Last report " : "Checked ", clock(d.seen, "ago"))].filter(Boolean);
 }
 
-function desk(b, d, n) {
-  const key = `${b.id}/${d.name}`, json = JSON.stringify([n, d.look, d.text, d.job, d.since]), old = drawn.get(key);
+function desk(b, d) {
+  const key = `${b.id}/${d.name}`, json = JSON.stringify([d.look, d.text, d.job, d.since, d.doing, d.steps]), old = drawn.get(key);
   if (old?.json === json) {
     const t = old.node.querySelector(".seen time"); // only the "checked" time moved on
     t.replaceWith(clock(d.seen, "ago"));
     return old.node;
   }
-  const node = el("article", { class: `desk ${d.look}` }, creature(n, d.look), says(d));
+  const node = el("article", { class: `desk ${d.look}` }, says(d));
   if (old && !first) node.classList.add("changed");
   drawn.set(key, { json, node });
   return node;
 }
 
 /** A builder with no desks yet: only what the journal already knows, said as such. */
-const emptyRoom = (b) => el("div", { class: "unmanned" }, creature(data.builders.indexOf(b), "closed"), journalSays(b));
+const emptyRoom = (b) => el("div", { class: "unmanned" }, journalSays(b));
 function journalSays(b) {
   const last = data.posts.find((p) => p.by === b.id);
   return el("div", {},
@@ -89,7 +94,7 @@ function drawList(office) {
     return { size: desks.length, node: el("section", { class: `room who-${i % 5} ${desks.length ? "open" : "dark"}`, "aria-label": `${nameOf(b)}'s room` },
       el("div", { class: "wall" }, el("h2", {}, nameOf(b)),
         el("p", {}, desks.length ? `${busy} of ${desks.length} working` : "Empty for now")),
-      desks.length ? el("div", { class: "floor" }, desks.map((d, n) => desk(b, d, i * 3 + n))) : emptyRoom(b)) };
+      desks.length ? el("div", { class: "floor" }, desks.map((d) => desk(b, d))) : emptyRoom(b)) };
   });
   // Rooms with agents in them come first; builders keep their order otherwise.
   rooms.sort((a, b) => Boolean(b.size) - Boolean(a.size));
@@ -98,19 +103,18 @@ function drawList(office) {
 
 /* ---------- walking around ---------- */
 
-let office = [];
 const walk = walkView($("stage"), (hit) => {
-  if (hit.board) { const box = el("div", { class: "pinned" }); drawNotes(box); return [el("h3", {}, "Notice board"), el("p", { class: "job" }, "The latest finished work"), box]; }
+  if (hit.board) { const box = el("div", { class: "pinned" }); drawNotes(box); return [el("h3", {}, "Finished lately"), el("p", { class: "job" }, "From the build journal"), box]; }
   const room = office[hit.room], d = room?.desks[hit.desk];
   if (!room) return null;
   return d ? el("article", { class: `desk ${d.look}` }, el("p", { class: "whose" }, `${nameOf(room.b)}'s agent`), says(d)) : el("article", { class: "desk closed" }, el("h3", {}, `${nameOf(room.b)}'s room`), journalSays(room.b));
-});
+}, no3d);
 function drawWalk(now) {
   office = now;
-  walk.update(now.map(({ b, desks, busy }, i) => ({
+  walk?.update(now.map(({ b, desks, busy }, i) => ({
     id: b.id, name: nameOf(b), tone: i % 5, sign: desks.length ? `${busy} of ${desks.length} working` : "Not live yet",
-    desks: desks.map((d, n) => ({ name: d.name, look: d.look, label: SHORT[d.look], art: i * 3 + n })),
-  })));
+    desks: desks.map((d, n) => ({ name: d.name, job: d.job, look: d.look, label: SHORT[d.look], line: d.text, doing: d.look === "working" ? d.doing : "", steps: d.look === "quiet" ? [] : d.steps, art: i * 3 + n })),
+  })), finished().map((p) => ({ title: p.title, by: nameOf(data.builders.find((b) => b.id === p.by)), tone: whose(p) })));
 }
 function drawGo(now) {
   const key = JSON.stringify(now.map((r) => [r.b.id, r.busy]));
@@ -122,13 +126,15 @@ function drawGo(now) {
     return button;
   }));
 }
+/** No 3D here, or the computer took it away: the list says the same things. */
+function no3d() { $("views").hidden = true; $("flat").hidden = false; setView("list"); }
 function setView(want, keep) {
-  view = want === "list" ? "list" : "walk";
+  view = want === "list" || !walk ? "list" : "walk";
   if (keep) try { localStorage.setItem("office-view", view); } catch { /* only a preference */ }
   document.body.dataset.view = view;
   for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === view));
   draw();
-  walk.show(view === "walk" && Boolean(data));
+  walk?.show(view === "walk" && Boolean(data));
 }
 for (const b of $("views").children) b.onclick = () => setView(b.dataset.view, true);
 
@@ -140,9 +146,10 @@ function drawTally(count) {
   if ($("announce").textContent !== said) $("announce").textContent = said;
   document.title = `(${count.working}) Lootmaxxing - The office`;
 }
+const finished = () => data.posts.filter((p) => p.kind === "done" || p.kind === "show").slice(0, 4);
+const whose = (p) => data.builders.findIndex((b) => b.id === p.by) % 5;
 function drawNotes(box) {
-  const done = data.posts.filter((p) => p.kind === "done" || p.kind === "show").slice(0, 4);
-  box.replaceChildren(...done.map((p) => el("a", { class: `note who-${data.builders.findIndex((b) => b.id === p.by) % 5}`, href: `./#post-${p.id}` },
+  box.replaceChildren(...finished().map((p) => el("a", { class: `note who-${whose(p)}`, href: `./#post-${p.id}` },
     el("b", {}, p.title), el("span", {}, nameOf(data.builders.find((b) => b.id === p.by)), ", ", clock(p.at, "ago")))));
 }
 
@@ -213,7 +220,7 @@ async function look() {
     misses = 0;
   } catch { misses++; } finally { looking = false; }
   draw();
-  if (data && !opened) { opened = true; walk.show(view === "walk"); }
+  if (data && !opened) { opened = true; walk?.show(view === "walk"); }
   drawSync();
 }
 setInterval(() => {
@@ -226,5 +233,5 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLook >= LOOK) look(); });
 let saved = null;
 try { saved = localStorage.getItem("office-view"); } catch { /* blocked: start walking */ }
-setView(new URLSearchParams(location.search).get("view") ?? saved);
+if (!walk) no3d(); else setView(new URLSearchParams(location.search).get("view") ?? saved);
 look();

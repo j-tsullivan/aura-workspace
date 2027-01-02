@@ -29,6 +29,7 @@ const usage = `Give your agents desks in the live office. OFFICE.md has the shor
 const CONFIG = process.env.AURA_OFFICE_CONFIG || join(ROOT, "office.local");
 const LOOK = 10_000;            // look at the chats this often
 const SEND_GAP = 20_000;        // never send faster than this
+const DOING_GAP = 60_000;       // when only the "right now" line changed
 const HEARTBEAT = 4 * 60_000;   // say "still here" when nothing changed; the page calls 12 minutes of silence old news
 let sent = 0;
 
@@ -159,15 +160,15 @@ async function run(builder, config) {
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
   console.log("Your desks are live. Leave this running; Ctrl+C stops it.");
   const office = new Office();
-  let last = "", lastAt = 0, fails = 0;
+  let last = "", lastWork = "", lastAt = 0, fails = 0;
   for (;;) {
     try {
-      const report = office.report(readConfig()), now = Date.now(), key = JSON.stringify(report.desks);
-      const due = key !== last ? SEND_GAP : HEARTBEAT;
+      const report = office.report(readConfig()), now = Date.now(), key = JSON.stringify(report.desks), work = JSON.stringify(report.desks.map(({ doing, ...d }) => d));
+      const due = work !== lastWork ? SEND_GAP : key !== last ? DOING_GAP : HEARTBEAT;
       if (now - lastAt >= due * Math.min(2 ** fails, 16)) {
         lastAt = now;
         send(builder, report);
-        last = key; fails = 0;
+        last = key; lastWork = work; fails = 0;
         console.log(`${new Date().toLocaleTimeString()} sent: ${report.desks.map((d) => `${d.name} ${d.state}`).join(", ")}`);
       }
     } catch (e) { fails++; console.error(`${new Date().toLocaleTimeString()} ${e.message.split("\n")[0]} Trying again soon.`); }

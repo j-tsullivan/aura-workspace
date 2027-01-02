@@ -1,82 +1,246 @@
-// The agents: small made-up creatures, drawn in code. The desk's number picks the looks, so neighbours always differ.
-const NS = "http://www.w3.org/2000/svg";
-function s(tag, props = {}, ...kids) {
-  const node = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(props)) node.setAttribute(k, v);
-  node.append(...kids);
-  return node;
-}
-const p = (d, cls, more) => s("path", { d, class: cls, ...more });
-const c = (cx, cy, r, cls) => s("circle", { cx, cy, r, class: cls });
-const r = (x, y, width, height, cls, rx = 2) => s("rect", { x, y, width, height, rx, class: cls });
+// Everything the office is made of: building, furniture, people, and the words on signs and screens. All drawn here.
+import { SURFACE, Shape } from "./office-gl.js";
+import { HIGH } from "./office-map.js";
 
-// Drawn around a head whose middle is at 110,70.
-const TOPS = [
-  () => [p("M96 50Q84 30 70 30Q76 48 92 58Z", "skin"), p("M124 50Q136 30 150 30Q144 48 128 58Z", "skin")],                                   // leaf ears
-  () => [p("M76 54Q80 22 110 20Q140 22 144 54Q110 42 76 54Z", "hat"), c(96, 38, 5, "spot"), c(118, 31, 4, "spot"), c(130, 44, 4, "spot")],   // mushroom cap
-  () => [p("M92 50Q78 44 80 26Q90 28 99 45Z", "horn"), p("M128 50Q142 44 140 26Q130 28 121 45Z", "horn")],                                   // horns
-  () => [p("M74 54Q110 38 146 54L138 47Q124 42 120 20Q118 8 130 12Q108 2 98 24Q94 42 82 47Z", "hat"), c(109, 33, 4, "gemstone")],          // crooked hat
-  () => [p("M110 46Q108 30 112 22", "stem"), p("M112 24Q124 8 136 18Q128 30 112 24Z", "leaf"), p("M111 28Q98 14 88 22Q96 34 111 28Z", "leaf")], // sprout
-  () => [p("M90 52L88 30L100 41L110 25L120 41L132 30L130 52Q110 44 90 52Z", "metal"), c(110, 42, 4, "gemstone")],                             // small crown
-  () => [p("M84 62Q82 32 110 30Q138 32 136 62L130 56Q110 46 90 56Z", "metal"), p("M107 30L110 14L113 30Z", "plume")],                          // helmet
-];
-const PROPS = [
-  () => [r(36, 104, 30, 7, "book1"), r(39, 97, 26, 7, "book2"), r(35, 90, 28, 7, "book3")],                                                   // books
-  () => [p("M44 111L47 92H59L62 111Z", "glass"), p("M46 100H60L62 111H44Z", "brew"), r(48, 87, 10, 6, "wood2")],                             // potion
-  () => [p("M34 111L64 101L67 106L40 113Z", "paper"), c(37, 110, 4, "paper"), p("M44 109L50 106L55 107L60 104", "ink")],                      // map
-  () => [p("M50 111L46 99L53 90L61 98L58 111Z", "gemstone"), p("M41 111L39 104L44 100L47 111Z", "gemstone")],                                 // gems
-];
+export const TONES = ["#d9882b", "#2878d8", "#8a55cf", "#2c9a5a", "#d65a34"];
+export const LAMPS = { working: "#2fbf71", waiting: "#ffb020", idle: "#6fa8dc", closed: "#8a94a0", quiet: "#8a94a0" };
+const TRIM = "#26323f", WHITE = "#f3f5f7", DARK = "#1b232c";
+const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
-const OVER = [1, 3, 6]; // hats that sit on top of the head; the rest grow from behind it
+/* ---------- the building ---------- */
 
-export function creature(n, look) {
-  const kind = n % TOPS.length, top = TOPS[kind], prop = PROPS[n % PROPS.length], here = look !== "closed", over = OVER.includes(kind);
-  const art = s("svg", { viewBox: "0 0 220 160", "aria-hidden": "true", class: `art tone-${n % 6}` });
-  art.append(s("ellipse", { cx: 110, cy: 150, rx: 92, ry: 7, class: "shade" }));
-  art.append(p("M78 142V78Q78 62 110 62Q142 62 142 78V142Z", "chair"), p("M86 130V82Q88 72 110 72Q132 72 134 82V130Z", "seat"));
-  if (here) {
-    if (look === "working") art.append(c(110, 76, 52, "aura"));
-    const head = s("g", { class: "head" }, ...(over ? [] : top()),
-      s("ellipse", { cx: 110, cy: 70, rx: 31, ry: 26, class: "skin" }),
-      ...(over ? top() : []),
-      ...face(look));
-    art.append(s("g", { class: "body" }, p("M80 142Q78 92 110 90Q142 92 140 142Z", "robe"), p("M104 92L110 104L116 92Z", "trim"), head));
+/** Returns { solid, clear }: what you can't see through, and the glass and shadows drawn after it. */
+export function building(map, tones) {
+  const solid = new Shape(), clear = new Shape(), { w, h, depth, wall } = map;
+  const flat = (x, y, z, sx, sz, hex, s) => solid.box(x + sx / 2, y, z + sz / 2, sx, 0.01, sz, hex, s);
+  const upright = (r, y, high, hex, s = 0) => solid.box(r.x + r.w / 2, y, r.y + r.h / 2, r.w, high, r.h, hex, s);
+  flat(0, -0.01, depth, w, h - depth, "#d5dbe2", SURFACE.tiles);
+  flat(0, HIGH, 0, w, h, "#eef1f4", SURFACE.ceiling);
+  const outer = [{ x: 0, y: 0, w, h: wall }, { x: 0, y: 0, w: wall, h }, { x: w - wall, y: 0, w: wall, h }, ...map.sides];
+  for (const r of outer) { upright(r, 0, HIGH, WHITE, SURFACE.wall); solid.box(r.x + r.w / 2, 0, r.y + r.h / 2, r.w + 0.03, 0.1, r.h + 0.03, TRIM); }
+
+  map.rooms.forEach((r, i) => {
+    const tone = TONES[tones[i]];
+    flat(r.x, -0.01, 0, r.w, depth, mix("#8496ab", tone, 0.28), SURFACE.carpet);
+    // A band of the room's colour along the back wall.
+    solid.box(r.mid, 2.02, wall + 0.01, r.w, 0.05, 0.03, tone);
+    for (let z = 1.3; z < depth - 0.6; z += 2.4) for (const x of [r.x + r.w * 0.25, r.x + r.w * 0.75]) light(solid, x, z);
+    // Above the door, and the frame around it.
+    solid.box(r.mid, 2.3, depth, r.w, HIGH - 2.3, 0.14, TRIM).box(r.mid, 2.27, depth, r.w, 0.035, 0.16, tone);
+    for (const s of [-1, 1]) solid.box(r.mid + s * (r.door / 2 + 0.03), 0, depth, 0.07, 2.3, 0.15, TRIM);
+  });
+  for (const f of map.fronts) {
+    upright(f, 0, 0.85, WHITE, SURFACE.wall);
+    solid.box(f.x + f.w / 2, 0.85, depth, f.w, 0.05, 0.15, TRIM).box(f.x + f.w / 2, 0, depth, f.w, 0.1, 0.15, TRIM);
+    const n = Math.max(1, Math.round(f.w / 1.3));
+    for (let i = 0; i <= n; i++) solid.box(f.x + f.w * i / n, 0.9, depth, 0.045, 1.4, 0.08, TRIM);
+    clear.quad([f.x, 0.9, depth], [f.x + f.w, 0.9, depth], [f.x + f.w, 2.3, depth], [f.x, 2.3, depth], [0, 0, 1], [0.8, 0.9, 0.97], SURFACE.glass);
   }
-  art.append(...prop(), r(24, 111, 172, 9, "top", 3), r(32, 120, 156, 27, "front"), r(40, 125, 42, 16, "drawer"), r(138, 125, 42, 16, "drawer"), c(61, 133, 2.5, "knob"), c(159, 133, 2.5, "knob"));
-  // The rune slab it works on, seen from behind, and a candle that says whether anyone's in.
-  art.append(p("M87 111L90 92H130L133 111Z", "slab"), p("M110 96L115 102L110 108L105 102Z", "rune"));
-  art.append(r(168, 94, 9, 17, "wax"), p("M164 111H181V108H164Z", "metal"));
-  if (here && look !== "quiet") art.append(s("g", { class: "flame" }, c(172.5, 86, 13, "halo"), p("M172.5 76Q180 87 172.5 93Q165 87 172.5 76Z", "fire")));
-  if (look === "working") art.append(p("M82 106Q78 98 88 97Q96 98 95 106Z", "skin paw left"), p("M125 106Q124 98 132 97Q142 98 138 106Z", "skin paw right"),
-    c(72, 96, 2.2, "spark one"), c(148, 92, 2.2, "spark two"), c(154, 100, 1.8, "spark three"));
-  if (look === "waiting") art.append(s("g", { class: "wave" }, p("M136 104Q154 92 154 62", "arm"), c(154, 58, 8, "skin")),
-    s("g", { class: "bubble" }, p("M164 14H200Q206 14 206 20V42Q206 48 200 48H182L172 58V48H164Q158 48 158 42V20Q158 14 164 14Z", "paper"), p("M175 26Q176 20 182 20Q189 20 189 26Q189 30 182 32V35", "ask"), c(182, 41, 2.4, "dot")));
-  if (look === "idle") art.append(r(136, 97, 16, 14, "mug", 3), p("M152 100Q159 100 158 105Q157 109 152 108", "handle"), p("M141 93Q138 88 142 84Q145 80 142 76", "steam"), p("M148 93Q145 88 149 84Q152 80 149 76", "steam late"));
-  if (look === "quiet") art.append(p("M24 111V74M24 111H62M24 111L52 82M24 82Q36 84 33 102Q46 100 50 111M24 92Q31 94 30 105Q38 104 41 111", "web"));
-  return art;
+  for (let x = 1.6; x < w - 0.6; x += 2.8) light(solid, x, depth + 2.6);
+
+  // The window wall: a sill, a beam, posts, and the view goes in between as a picture.
+  const back = h - wall;
+  solid.box(w / 2, 0, h - wall / 2, w, 0.55, wall, WHITE, SURFACE.wall).box(w / 2, 0.55, back - 0.03, w, 0.05, 0.22, "#dfe4e9").box(w / 2, 2.5, h - wall / 2, w, HIGH - 2.5, wall, WHITE, SURFACE.wall);
+  for (let x = 0; x <= w + 0.1; x += w / Math.round(w / 2.2)) solid.box(x, 0.6, back + 0.02, 0.09, 1.9, 0.12, TRIM);
+  solid.box(map.board.x, 0.92, back - 0.06, 3.5, 1.5, 0.08, DARK);
+
+  for (const s of map.sofas) {
+    const x = s.x + s.w / 2, z = s.y + s.h / 2;
+    solid.box(x, 0.08, z, s.w, 0.34, s.h, "#4d6178").box(x, 0.42, z + s.h / 2 - 0.1, s.w, 0.4, 0.2, "#435569");
+    for (const k of [-1, 1]) solid.box(x + k * (s.w / 2 - 0.08), 0.3, z, 0.16, 0.3, s.h, "#435569").box(x + k * s.w * 0.22, 0.42, z - 0.06, s.w * 0.42, 0.08, s.h - 0.24, "#5b718a");
+    solid.box(x - s.w * 0.28, 0.5, z + 0.14, 0.38, 0.32, 0.13, TONES[0]);
+    clear.shadow(x, z, s.w + 0.7, s.h + 0.7);
+  }
+  for (const t of map.tables) {
+    const x = t.x + t.w / 2, z = t.y + t.h / 2;
+    solid.box(x, 0.7, z, t.w, 0.05, t.h, "#e6e9ec").box(x, 0.04, z, 0.12, 0.66, 0.12, TRIM).box(x, 0, z, 0.8, 0.04, 0.5, TRIM).box(x - 0.3, 0.75, z + 0.1, 0.3, 0.012, 0.21, "#ffffff").box(x + 0.35, 0.75, z - 0.15, 0.24, 0.02, 0.17, TONES[1]);
+    for (const [a, b] of [[-0.45, -1], [0.45, -1], [-0.45, 1], [0.45, 1]]) { const sx = x + a, sz = z + b * (t.h / 2 + 0.16); solid.rings(sx, 0, sz, [[0, 0.17, 0.17], [0.03, 0.16, 0.16], [0.03, 0.025, 0.025], [0.42, 0.025, 0.025], [0.42, 0.18, 0.18], [0.48, 0.19, 0.19], [0.49, 0.0001, 0.0001]], TONES[(a > 0) * 2 + (b > 0)], 14); }
+    clear.shadow(x, z, t.w + 1.3, t.h + 1.5);
+  }
+  // Framed pictures on the walls between rooms: plain coloured shapes, different in every room.
+  map.rooms.forEach((r, i) => {
+    for (const [side, x] of [[1, r.x], [-1, r.x + r.w]]) for (let k = 0; k * 3.3 + 2.4 < depth - 1; k++) {
+      const z = 2.4 + k * 3.3, n = i * 2 + k + (side > 0), at = (d) => x + side * d;
+      solid.box(at(0.015), 1.2, z, 0.03, 0.8, 1.1, TRIM).box(at(0.033), 1.23, z, 0.008, 0.74, 1.04, "#fbfaf6");
+      solid.box(at(0.04), 1.23, z, 0.008, 0.26, 1.04, TONES[n % 5]).box(at(0.045), 1.23, z - 0.22 + (n % 3) * 0.2, 0.008, 0.44, 0.3, mix(TONES[(n + 2) % 5], "#ffffff", 0.35)).box(at(0.05), 1.7, z + 0.3 - (n % 2) * 0.55, 0.008, 0.16, 0.16, "#f0b429");
+    }
+  });
+  const c = map.counter, cx = c.x + c.w / 2, cz = c.y + c.h / 2;
+  solid.box(cx, 0, cz, c.w, 0.9, c.h, "#e8ebee").box(cx, 0.9, cz, c.w + 0.06, 0.05, c.h + 0.06, "#8a6a4d");
+  solid.box(cx - 0.45, 0.95, cz, 0.36, 0.42, 0.34, DARK).box(cx - 0.45, 1.28, cz - 0.19, 0.2, 0.05, 0.03, "#2fbf71", SURFACE.glow);
+  for (let i = 0; i < 4; i++) cup(solid, cx + 0.05 + i * 0.16, 0.95, cz + (i % 2) * 0.1, TONES[i]);
+  clear.shadow(cx, cz, c.w + 0.7, c.h + 0.7);
+  for (const [i, p] of map.plants.entries()) { plant(solid, p.x, 0, p.y, 1, i); clear.shadow(p.x, p.y, 1, 1); }
+  return { solid, clear };
 }
 
-function face(look) {
-  if (look === "idle" || look === "quiet") return [p("M94 72Q99 77 104 72", "lid"), p("M116 72Q121 77 126 72", "lid"), p("M106 82Q110 84 114 82", "lid")];
-  const y = look === "waiting" ? 68 : 73;
-  return [s("g", { class: "eyes" }, c(99, y, 4.5, "eye"), c(121, y, 4.5, "eye"), c(100.5, y - 1.5, 1.4, "glint"), c(122.5, y - 1.5, 1.4, "glint")),
-    look === "waiting" ? c(110, 82, 3, "eye") : p("M105 82Q110 87 115 82", "lid")];
+const light = (s, x, z) => s.box(x, HIGH - 0.03, z, 1.15, 0.03, 0.56, "#cfd6dd").box(x, HIGH - 0.035, z, 1.07, 0.02, 0.48, "#ffffff", SURFACE.glow);
+const cup = (s, x, y, z, hex) => s.rings(x, y, z, [[0, 0.033, 0.033], [0.09, 0.04, 0.04], [0.09, 0.033, 0.033], [0.07, 0.0001, 0.0001]], hex, 10);
+function plant(s, x, y, z, size, n) {
+  s.rings(x, y, z, [[0, 0.14, 0.14], [0.34, 0.19, 0.19], [0.34, 0.16, 0.16], [0.31, 0.0001, 0.0001]].map((r) => r.map((v) => v * size)), "#e3ddd3", 12);
+  for (let i = 0; i < 9; i++) {
+    const t = i * 2.4 + n, lean = (0.14 + (i % 3) * 0.1) * size, top = y + (0.72 + (i % 4) * 0.16) * size, tip = [x + Math.cos(t) * lean, top, z + Math.sin(t) * lean];
+    s.limb([x, y + 0.3 * size, z], tip, 0.012 * size, 0.008 * size, "#3f6b42", 5).ball(tip[0], tip[1], tip[2], 0.1 * size, 0.15 * size, 0.07 * size, ["#4c9a5b", "#3d8450", "#66ad62"][i % 3]);
+  }
 }
 
-/** You: a small traveller with a lantern, unlike anyone at a desk. */
-export function walker() {
-  const art = s("svg", { viewBox: "0 0 54 72", "aria-hidden": "true" });
-  art.append(s("ellipse", { cx: 27, cy: 67, rx: 17, ry: 4.5, class: "shade" }), c(43, 46, 15, "halo"),
-    s("g", { class: "legs" }, p("M20 54V66H26V54Z", "boot one"), p("M28 54V66H34V54Z", "boot two")),
-    s("g", { class: "torso" }, p("M11 59Q11 33 27 32Q43 33 43 59Q27 65 11 59Z", "coat"), p("M13 38Q27 46 41 38L39 33Q27 40 15 33Z", "scarf"), p("M15 40L8 55L13 57L18 47Z", "scarf"),
-      s("ellipse", { cx: 27, cy: 23, rx: 15, ry: 13.5, class: "face" }), p("M10 21Q11 5 27 5Q43 5 44 21Q36 14 27 14Q18 14 10 21Z", "hood"), p("M27 5Q25 -1 31 0Q33 3 30 6Z", "hood"),
-      c(24, 24, 2.3, "eye"), c(34, 24, 2.3, "eye"), p("M26 30Q29 32 32 30", "lid"),
-      p("M39 40L45 42", "pole"), r(40, 42, 9, 12, "lamp", 2), c(44.5, 48, 2.8, "fire")));
-  return art;
+/* ---------- desks ---------- */
+
+/** A desk with its back panel, two screens and a few things of its own. */
+export function desk(solid, clear, spot, tone, n) {
+  const { x, y: z } = spot, top = 0.72;
+  solid.box(x, 0, z, 2.1, 1.36, 0.06, mix("#5f7186", TONES[tone], 0.22)).box(x, 1.36, z, 2.1, 0.03, 0.08, TRIM);
+  solid.box(x, top, z + 0.43, 1.8, 0.045, 0.78, "#d9b98f").box(x, top - 0.02, z + 0.43, 1.78, 0.02, 0.76, "#b8966b");
+  for (const k of [-1, 1]) solid.box(x + k * 0.84, 0, z + 0.43, 0.05, top, 0.62, TRIM);
+  solid.box(x - 0.6, 0.12, z + 0.42, 0.4, 0.56, 0.55, "#eceff2"); for (const d of [0.27, 0.45]) solid.box(x - 0.6, d, z + 0.7, 0.16, 0.015, 0.02, TRIM);
+  for (const s of SCREENS) {
+    const cx = x + s.x, cz = z + s.z;
+    solid.box(cx, top + 0.045, cz - 0.04, 0.26, 0.015, 0.17, DARK).box(cx, top + 0.05, cz - 0.05, 0.05, 0.2, 0.03, DARK);
+    frame(solid, cx, s.y, cz - 0.022, s.w + 0.035, s.h + 0.035, s.turn);
+  }
+  solid.box(x - 0.02, top + 0.045, z + 0.62, 0.44, 0.018, 0.14, "#2c3744").box(x - 0.02, top + 0.06, z + 0.62, 0.41, 0.008, 0.115, "#4a586a");
+  solid.ball(x + 0.32, top + 0.055, z + 0.63, 0.03, 0.02, 0.05, "#2c3744");
+  const side = x - 0.76, hex = TONES[(n + tone + 1) % 5];
+  if (n % 4 === 0) plant(solid, side, top + 0.045, z + 0.62, 0.3, n);
+  if (n % 4 === 1) for (let i = 0; i < 3; i++) solid.box(side + 0.02, top + 0.045 + i * 0.035, z + 0.6, 0.2 - i * 0.02, 0.033, 0.15, TONES[(n + i) % 5]);
+  if (n % 4 === 2) { solid.rings(side, top + 0.045, z + 0.62, [[0, 0.06, 0.06], [0.02, 0.06, 0.06], [0.02, 0.012, 0.012], [0.25, 0.012, 0.012]], DARK, 10); solid.rings(side, top + 0.25, z + 0.62, [[0, 0.09, 0.09], [0.11, 0.045, 0.045]], hex, 12); }
+  if (n % 4 === 3) { solid.ball(side, top + 0.09, z + 0.62, 0.05, 0.05, 0.05, "#ffd34d").ball(side, top + 0.155, z + 0.625, 0.034, 0.034, 0.034, "#ffd34d").box(side, top + 0.145, z + 0.665, 0.026, 0.012, 0.025, "#e8762c"); }
+  cup(solid, x + 0.78, top + 0.045, z + 0.55, hex);
+  solid.box(x, 1.44, z, 1.5, 0.37, 0.05, DARK);
+  for (const k of [-0.5, 0.5]) solid.box(x + k, 1.38, z, 0.03, 0.08, 0.03, TRIM);
+  clear.shadow(x, z + 0.5, 2.5, 1.7).shadow(x, z + 1.2, 1, 1);
+}
+/** Where a desk's screens hang, measured from the desk. The steps are on the right, past the person's shoulder. */
+export const SCREENS = [{ x: 0.43, y: 1.08, z: 0.27, w: 0.84, h: 0.47, turn: -0.12 }, { x: -0.44, y: 1.08, z: 0.27, w: 0.84, h: 0.47, turn: 0.12 }];
+function frame(s, x, y, z, w, h, turn) {
+  const c = Math.cos(turn), q = Math.sin(turn), at = (a, b, d) => [x + a * c + d * q, y + b, z - a * q + d * c], a = w / 2, b = h / 2, k = [0.1, 0.13, 0.17];
+  for (const d of [-0.02, 0.018]) s.quad(at(-a, -b, d), at(a, -b, d), at(a, b, d), at(-a, b, d), [0, 0, d > 0 ? 1 : -1], k);
+  for (const e of [-a, a]) s.quad(at(e, -b, -0.02), at(e, -b, 0.018), at(e, b, 0.018), at(e, b, -0.02), [Math.sign(e), 0, 0], k);
+  for (const e of [-b, b]) s.quad(at(-a, e, -0.02), at(a, e, -0.02), at(a, e, 0.018), at(-a, e, 0.018), [0, Math.sign(e), 0], k);
 }
 
-/** A pot of glowing mushrooms for the hall. */
-export function plant() {
-  return s("svg", { viewBox: "0 0 60 78", "aria-hidden": "true" }, s("ellipse", { cx: 30, cy: 73, rx: 22, ry: 5, class: "shade" }), p("M14 48H46L42 73H18Z", "pot"), r(11, 44, 38, 7, "rim"),
-    p("M28 45Q26 30 27 22H33Q33 32 33 45Z", "stalk"), p("M12 25Q14 6 30 6Q46 6 48 25Q30 19 12 25Z", "cap"), c(23, 15, 2.6, "spot"), c(35, 13, 3, "spot"), c(40, 20, 2, "spot"), p("M40 45Q43 38 42 33H46Q48 39 45 45Z", "stalk"), p("M35 35Q37 25 44 25Q52 25 53 35Q44 32 35 35Z", "cap"));
+export function chair() {
+  const s = new Shape(), cloth = "#33475e", plastic = "#1f2831";
+  for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2, x = Math.sin(t) * 0.28, z = Math.cos(t) * 0.28; s.limb([0, 0.1, 0], [x, 0.065, z], 0.025, 0.018, plastic, 6).ball(x, 0.032, z, 0.03, 0.032, 0.03, "#11161b"); }
+  s.limb([0, 0.1, 0], [0, 0.4, 0], 0.028, 0.028, "#7b8794", 8);
+  s.rings(0, 0.4, 0, [[0, 0.2, 0.19], [0.02, 0.25, 0.24], [0.06, 0.25, 0.24], [0.085, 0.21, 0.2], [0.09, 0.0001, 0.0001]], cloth, 18);
+  s.limb([0, 0.42, 0.2], [0, 0.7, 0.28], 0.025, 0.02, plastic, 6);
+  for (let i = 0; i < 6; i++) { const y = 0.6 + i * 0.08, w = [0.17, 0.2, 0.21, 0.21, 0.195, 0.16][i]; s.limb([-w, y, 0.25 + i * 0.008], [w, y, 0.25 + i * 0.008], 0.045, 0.045, cloth, 8); }
+  for (const k of [-1, 1]) s.limb([k * 0.25, 0.44, 0.08], [k * 0.29, 0.64, 0.06], 0.014, 0.014, plastic, 6).limb([k * 0.29, 0.645, 0.14], [k * 0.29, 0.645, -0.08], 0.022, 0.022, plastic, 6);
+  return s;
 }
+
+/* ---------- people ---------- */
+
+const SKIN = ["#f0c8a4", "#8a5a3c", "#d9a273", "#5f3d2b", "#e8b48c", "#b87d55"], HAIR = ["#2a1d17", "#6b4226", "#c98f45", "#17171c", "#8d3b25", "#9a9ca3"];
+const SHIRT = ["#3b7dd8", "#e07a3f", "#3f9d7c", "#8c5fc7", "#d9b23c", "#c9506a", "#4a5a6d", "#54b0bd"], LEGS = ["#2d3a4b", "#56483c", "#39434d"];
+
+/** One person sitting, facing the desk. Returns shapes that move apart from each other: body, head, left and right arm. */
+export function person(n, look) {
+  const skin = SKIN[n % 6], hair = HAIR[(n * 5 + 1) % 6], shirt = SHIRT[(n * 3) % 8], legs = LEGS[n % 3], sleeve = n % 2 ? skin : shirt, idle = look === "idle", waiting = look === "waiting";
+  const body = new Shape(), head = new Shape(), left = new Shape(), right = new Shape(), back = idle ? 0.09 : 0;
+  body.rings(0, 0.47, 0.03, [[0, 0.13, 0.1], [0.05, 0.165, 0.125], [0.2, 0.15, 0.105, back * 0.3], [0.4, 0.185, 0.11, back * 0.7], [0.52, 0.17, 0.095, back], [0.58, 0.1, 0.075, back], [0.6, 0.055, 0.055, back]], shirt, 16);
+  body.limb([0, 1.03, 0.03 + back], [0, 1.13, 0.02 + back], 0.048, 0.046, skin);
+  for (const k of [-1, 1]) {
+    const knee = [k * 0.13, 0.52, -0.38], foot = idle ? [k * 0.1, 0.1, -0.62] : [k * 0.13, 0.1, -0.36];
+    body.limb([k * 0.085, 0.53, 0], knee, 0.082, 0.062, legs).limb(knee, foot, 0.06, 0.045, legs);
+    body.ball(foot[0], 0.055, foot[2] - 0.05, 0.05, 0.055, 0.11, n % 2 ? "#f1f1f1" : "#3a2d26");
+  }
+  // Head, with the hair as shells around it. The face looks at -z.
+  const y = 1.25, z = 0.01 + back;
+  head.ball(0, y, z, 0.098, 0.128, 0.112, skin).ball(0, y - 0.015, z - 0.113, 0.014, 0.02, 0.016, skin);
+  for (const k of [-1, 1]) head.ball(k * 0.098, y - 0.01, z + 0.005, 0.016, 0.028, 0.02, skin).ball(k * 0.037, y + 0.012, z - 0.101, 0.011, 0.015, 0.009, "#1b1b1f").box(k * 0.037, y + 0.04, z - 0.106, 0.036, 0.008, 0.012, hair);
+  head.box(0, y - 0.064, z - 0.1, 0.04, 0.007, 0.012, mix(skin, "#7a2f2f", 0.55));
+  const style = n % 6;
+  head.ball(0, y + 0.03, z + 0.022, 0.108, 0.122, 0.115, hair, 0.36, 1);
+  if (style === 1) head.ball(0, y - 0.05, z + 0.055, 0.112, 0.19, 0.08, hair);
+  if (style === 2) head.ball(0, y + 0.15, z + 0.06, 0.055, 0.052, 0.055, hair);
+  if (style === 3) for (let i = 0; i < 12; i++) { const t = i * 2.4; head.ball(Math.cos(t) * 0.075, y + 0.1 + (i % 3) * 0.022, z + 0.03 + Math.sin(t) * 0.075, 0.05, 0.05, 0.05, hair); }
+  if (style === 4) head.ball(0, y + 0.045, z + 0.008, 0.115, 0.115, 0.122, SHIRT[(n + 4) % 8], 0.5, 1).box(0, y + 0.05, z - 0.14, 0.15, 0.014, 0.1, SHIRT[(n + 4) % 8]);
+  if (style === 5) head.ball(0, y - 0.075, z - 0.045, 0.078, 0.062, 0.07, hair);
+  if (n % 3 === 0) { // headphones
+    for (const k of [-1, 1]) head.ball(k * 0.112, y, z + 0.01, 0.026, 0.045, 0.042, "#232b34");
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, p = (t) => [Math.cos(t) * 0.116, y + 0.02 + Math.sin(t) * 0.145, z + 0.015]; head.limb(p(a), p(b), 0.011, 0.011, "#232b34", 6); }
+  }
+  if (n % 4 === 1) for (const k of [-1, 1]) { const g = [k * 0.037, y + 0.012, z - 0.112]; for (let i = 0; i < 8; i++) { const p = (t) => [g[0] + Math.cos(t) * 0.026, g[1] + Math.sin(t) * 0.022, g[2]]; head.limb(p(i / 8 * 6.283), p((i + 1) / 8 * 6.283), 0.004, 0.004, "#1f2630", 4); } }
+
+  const arm = (s, k, elbow, hand) => { const shoulder = [k * 0.178, 0.97, 0.03 + back]; s.limb(shoulder, elbow, 0.056, 0.045, shirt).limb(elbow, hand, 0.042, 0.032, sleeve).ball(hand[0], hand[1], hand[2], 0.037, 0.03, 0.046, skin); };
+  if (waiting) { arm(left, -1, [-0.24, 0.72, -0.06], [-0.14, 0.64, -0.28]); arm(right, 1, [0.27, 1.2, 0], [0.24, 1.49, -0.02]); }
+  else if (idle) { arm(left, -1, [-0.27, 0.72, 0.03], [-0.27, 0.7, -0.16]); arm(right, 1, [0.25, 0.76, -0.1], [0.1, 0.93, -0.24]); cup(right, 0.07, 0.9, -0.28, "#f4f4f4"); }
+  else { arm(left, -1, [-0.25, 0.76, -0.13], [-0.12, 0.81, -0.42]); arm(right, 1, [0.25, 0.76, -0.13], [0.11, 0.81, -0.42]); }
+  return { body, head, left, right };
+}
+
+/* ---------- words and pictures ---------- */
+
+function sheet(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; }
+const font = (g, size, weight = 600) => { g.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; };
+function cut(g, text, wide) { if (g.measureText(text).width <= wide) return text; let t = text; while (t && g.measureText(`${t}…`).width > wide) t = t.slice(0, -1); return `${t.trimEnd()}…`; }
+function wrap(g, text, wide, most) {
+  const lines = [""];
+  for (const word of text.split(" ")) { const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word; if (g.measureText(next).width <= wide || !lines.at(-1)) lines[lines.length - 1] = next; else lines.push(word); }
+  if (lines.length > most) { lines.length = most; lines[most - 1] = cut(g, `${lines[most - 1]} …`, wide); }
+  return lines.map((l) => cut(g, l, wide));
+}
+
+export const deskSign = (d) => sheet(768, 176, (g, w, h) => {
+  g.fillStyle = "#1b232c"; g.fillRect(0, 0, w, h);
+  g.fillStyle = LAMPS[d.look]; g.fillRect(0, 0, 18, h);
+  g.fillStyle = "#ffffff"; font(g, 76, 700); g.fillText(cut(g, d.name, w - 80), 50, 82);
+  g.fillStyle = LAMPS[d.look]; font(g, 44); g.fillText(cut(g, d.label, w - 80), 50, 145);
+});
+export const doorSign = (r, tone) => sheet(1100, 180, (g, w, h) => {
+  g.fillStyle = TRIM; g.fillRect(0, 0, w, h);
+  g.fillStyle = TONES[tone]; g.fillRect(0, 20, 20, h - 40);
+  g.fillStyle = "#fff"; font(g, 96, 700); const name = cut(g, r.name, 640); g.fillText(name, 52, 124);
+  const far = 52 + g.measureText(name).width + 32; g.fillStyle = "#c4d0dc"; font(g, 44, 500); g.fillText(cut(g, r.sign, w - far - 20), far, 122);
+});
+export const wallName = (r, tone) => sheet(1024, 180, (g, w) => {
+  g.fillStyle = TONES[tone]; font(g, 130, 700); g.textAlign = "center"; g.fillText(cut(g, r.name, w - 40), w / 2, 130);
+});
+/** The right-hand screen: the agent's own step list. */
+export const stepScreen = (d) => sheet(800, 448, (g, w, h) => {
+  const off = d.look === "closed" || d.look === "quiet";
+  g.fillStyle = off ? "#1a2027" : "#f7f9fb"; g.fillRect(0, 0, w, h);
+  if (off) { g.fillStyle = "#77838f"; font(g, 40); g.textAlign = "center"; g.fillText(d.label, w / 2, h / 2 + 14); return; }
+  g.fillStyle = d.look === "waiting" ? "#8a5a00" : d.look === "working" ? "#1c7a48" : "#41698f"; g.fillRect(0, 0, w, 70);
+  g.fillStyle = "#fff"; font(g, 38, 700); g.fillText(cut(g, d.label, w - 200), 28, 48);
+  const done = d.steps.filter((s) => s.state === "done").length;
+  if (d.steps.length) { font(g, 32); g.textAlign = "right"; g.fillText(`${done} of ${d.steps.length}`, w - 28, 47); g.textAlign = "left"; }
+  if (!d.steps.length) { g.fillStyle = "#1d2733"; font(g, 50); wrap(g, d.line, w - 70, 4).forEach((l, i) => g.fillText(l, 34, 150 + i * 64)); return; }
+  const now = d.steps.findIndex((s) => s.state === "now"), from = Math.max(0, Math.min((now < 0 ? d.steps.length : now) - 2, d.steps.length - 6));
+  d.steps.slice(from, from + 6).forEach((s, i) => {
+    const y = 84 + i * 60;
+    if (s.state === "now") { g.fillStyle = "#d8f3e3"; g.fillRect(10, y - 2, w - 20, 56); }
+    g.strokeStyle = s.state === "next" ? "#a3afbb" : "#1f9d5a"; g.lineWidth = 5;
+    if (s.state === "done") { g.beginPath(); g.moveTo(28, y + 27); g.lineTo(39, y + 39); g.lineTo(60, y + 13); g.stroke(); }
+    else { g.beginPath(); g.arc(44, y + 26, 14, 0, 7); g.stroke(); if (s.state === "now") { g.fillStyle = "#1f9d5a"; g.beginPath(); g.arc(44, y + 26, 7, 0, 7); g.fill(); } }
+    g.fillStyle = s.state === "now" ? "#10202c" : "#5b6873"; font(g, 34, s.state === "now" ? 700 : 500); g.fillText(cut(g, s.text, w - 110), 82, y + 38);
+  });
+});
+/** The left-hand screen: the job, and what it is doing this minute. */
+export const jobScreen = (d, tone) => sheet(800, 448, (g, w, h) => {
+  const off = d.look === "closed" || d.look === "quiet";
+  g.fillStyle = off ? "#1a2027" : "#202b37"; g.fillRect(0, 0, w, h);
+  if (off) return;
+  g.fillStyle = TONES[tone]; g.fillRect(0, h - 16, w, 16);
+  g.fillStyle = "#fff"; font(g, 76, 700); g.fillText(cut(g, d.name, w - 80), 40, 110);
+  g.fillStyle = "#b9c6d3"; font(g, 42, 500); wrap(g, d.job, w - 80, 2).forEach((l, i) => g.fillText(l, 40, 176 + i * 50));
+  if (d.doing) { g.fillStyle = "#7fe0a8"; font(g, 34); g.fillText("Right now", 40, 322); g.fillStyle = "#fff"; font(g, 46, 600); g.fillText(cut(g, d.doing, w - 80), 40, 384); }
+});
+export const wallScreen = (notes) => sheet(1280, 540, (g, w, h) => {
+  g.fillStyle = "#14202c"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#fff"; font(g, 62, 700); g.fillText("Finished lately", 48, 88);
+  notes.slice(0, 4).forEach((n, i) => { const y = 160 + i * 98; g.fillStyle = TONES[n.tone] ?? "#889"; g.fillRect(48, y - 30, 12, 72); g.fillStyle = "#fff"; font(g, 42); g.fillText(cut(g, n.title, w - 140), 84, y); g.fillStyle = "#9fb0c0"; font(g, 30, 500); g.fillText(n.by, 84, y + 40); });
+});
+export const bubble = () => sheet(128, 160, (g) => {
+  g.fillStyle = "#ffb020"; g.beginPath(); g.arc(64, 62, 56, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, 106); g.lineTo(88, 106); g.lineTo(64, 156); g.fill();
+  g.fillStyle = "#2b1c00"; font(g, 88, 800); g.textAlign = "center"; g.fillText("?", 64, 94);
+});
+/** Outside the windows: a hazy morning over hills and a small town. */
+export const outside = () => sheet(2048, 256, (g, w, h) => {
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#9ecbf0"); sky.addColorStop(1, "#eef6fb"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#ffffffb0"; for (let i = 0; i < 16; i++) { const x = i * 137 % w, y = 30 + i * 53 % 70; for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(x + j * 26, y - (j % 2) * 8, 30, 13, 0, 0, 7); g.fill(); } }
+  for (const [base, high, hex] of [[170, 34, "#b4cbd8"], [196, 26, "#95b7ac"]]) { g.fillStyle = hex; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, base - Math.sin(x / 170 + base) * high * 0.6 - Math.sin(x / 61) * high * 0.3); g.lineTo(w, h); g.fill(); }
+  for (let i = 0; i < 62; i++) { const x = i * 33 + (i * 29 % 13), t = 30 + i * 47 % 62, k = 20 + i * 7 % 14; g.fillStyle = ["#7f97ab", "#8fa5b5", "#a2b3bf"][i % 3]; g.fillRect(x, h - t, k, t); g.fillStyle = "#e9f2f8b0"; for (let y = h - t + 7; y < h; y += 11) for (let q = x + 4; q < x + k - 4; q += 7) g.fillRect(q, y, 3, 5); }
+});

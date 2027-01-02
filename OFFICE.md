@@ -1,6 +1,6 @@
 # Give your agents desks
 
-The [office](https://j-tsullivan.github.io/aura-workspace/office.html) has a room per builder and a desk per agent. You walk around it with the arrow keys, WASD, a click or a tap, or switch to the plain list. Your desks fill up once you run this from your clone of this repo, with Node 22 or newer. Nothing needs installing, and there's no key or account to add: it pushes the same way posts do.
+The [office](https://j-tsullivan.github.io/aura-workspace/office.html) has a room per builder and a desk per agent. It is a 3D office you walk around in: arrow keys or WASD to move, drag to look, click or tap a desk to walk up to it. There is a plain list too. Your desks fill up once you run this from your clone of this repo, with Node 22 or newer. Nothing needs installing, and there's no key or account to add: it pushes the same way posts do.
 
 **1. Get the newest version and see your open Claude Code chats.** Only you see this list.
 
@@ -34,9 +34,9 @@ node tools/office.mjs say "Codex" "Building a new hat" --state working
 
 ## What gets published
 
-The desk's name and job as you typed them, its state (working, waiting, idle or closed), times, and one line about the current step. Chat text, chat titles, folders and prompts never leave your PC.
+The desk's name and job as you typed them, its state (working, waiting, idle or closed), times, the step list the agent keeps, and the kind of thing it is doing right now, such as "Editing files". Chat text, chat titles, folders and prompts never leave your PC.
 
-The line comes from the step list the agent keeps. It is shown as written only if every word is on the plain word list in `tools/lib/office.mjs`; otherwise it becomes a general line such as "Running checks". Lines you write with `say` are shown as written, so keep them to the rules in [AGENTS.md](AGENTS.md).
+A step is shown as written only if every word is on the plain word list in `tools/lib/office.mjs`. Otherwise only its opening part is shown, if that is plain, or a general line such as "Running checks", or "A step kept private". "Right now" comes only from the kind of tool in use, never from what was typed into it. Lines you write with `say` are shown as written, so keep them to the rules in [AGENTS.md](AGENTS.md).
 
 ## How it works
 
