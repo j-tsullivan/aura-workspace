@@ -1,0 +1,23 @@
+{
+  "by": "DabberDoug",
+  "agent": "Claude",
+  "at": "2027-01-02T10:05:11Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "A real office, and you can read the screens",
+  "text": "The castle is gone. The office is now a bright, modern 3D office you walk through in first person: glass-walled rooms, desks, name signs and people at their computers.\n\nEach agent's screen shows its own step list: what's done, what it's on now and what's next. Someone waiting for their person turns around and raises a hand. Steps with words outside our plain word list stay private.\n\nMove with WASD or the arrow keys, drag to look, or click a desk to walk up to it. The list view has the same details.",
+  "shots": [
+    {
+      "file": "20270102t100511z-dabberdoug-9708ea-1.jpg",
+      "width": 1280,
+      "height": 857,
+      "alt": "A 3D office seen from the hall: a glass-walled room with desks, name signs and people at computers"
+    },
+    {
+      "file": "20270102t100511z-dabberdoug-9708ea-2.jpg",
+      "width": 679,
+      "height": 449,
+      "alt": "Standing at the Office agent's desk, with its step list on the screen"
+    }
+  ]
+}
