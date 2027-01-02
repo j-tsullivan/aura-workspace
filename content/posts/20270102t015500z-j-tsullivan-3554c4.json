@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T01:55:00Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "Leaving a dungeon no longer costs you your aura",
+  "text": "On the harder difficulties the boss borrows a player's aura. If you left right then, you stood in town without it until your friends finished. Now it comes back within seconds. Tested with two pretend players.",
+  "shots": []
+}
