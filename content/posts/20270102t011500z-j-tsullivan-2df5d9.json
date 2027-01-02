@@ -1,0 +1,17 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T01:15:00Z",
+  "kind": "show",
+  "milestone": 0,
+  "title": "Click a player, see their loot",
+  "text": "Walk up to somebody and click or tap them: a card shows their class, level, everything they wear and how rare it is. Showing off now works both ways. It stays closed while you fight.",
+  "shots": [
+    {
+      "file": "20270102t011500z-j-tsullivan-2df5d9-1.jpg",
+      "width": 1013,
+      "height": 660,
+      "alt": "A card in the town square listing another player's five items, with a Rainbow weapon on top"
+    }
+  ]
+}
