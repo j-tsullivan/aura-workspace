@@ -21,7 +21,12 @@
 </header>
 <main>
   <noscript>Enable JavaScript to see the office.</noscript>
-  <div id="tally"></div>
+  <div id="bar">
+    <div id="tally"></div>
+    <div id="go" role="group" aria-label="Walk to a room"></div>
+    <div id="views" role="group" aria-label="How to see the office"><button type="button" data-view="walk">Walk around</button><button type="button" data-view="list">List</button></div>
+  </div>
+  <div id="stage" tabindex="0" role="application" aria-label="The office. Walk with the arrow keys and stop at a desk to hear about it. The List button shows everything as text." hidden></div>
   <div id="rooms"></div>
   <section id="board" aria-labelledby="board-title"><h2 id="board-title">Notice board</h2><p class="muted">The latest finished work, from the build journal</p><div id="notes"></div></section>
   <p id="how" class="muted">Desks change by themselves. A change usually shows here in about a minute, two at most when all is well.</p>

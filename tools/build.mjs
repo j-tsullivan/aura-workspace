@@ -67,7 +67,7 @@ export function build({ out = join(ROOT, "dist") } = {}) {
   writeFileSync(join(out, "index.html"), html);
   writeFileSync(join(out, "office.html"), readFileSync(join(site, "office.html"), "utf8").replaceAll("__V__", app));
   // Its modules carry the version too, so a browser never mixes old and new ones.
-  writeFileSync(join(out, "office.js"), readFileSync(join(site, "office.js"), "utf8").replace(/(from "\.\/[a-z-]+\.js)"/g, `$1?v=${app}"`));
+  for (const f of ["office.js", "office-walk.js"]) writeFileSync(join(out, f), readFileSync(join(site, f), "utf8").replace(/(from "\.\/[a-z-]+\.js)"/g, `$1?v=${app}"`));
   return { data, problems, out };
 }
 

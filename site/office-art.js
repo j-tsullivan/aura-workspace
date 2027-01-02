@@ -62,3 +62,21 @@ function face(look) {
   return [s("g", { class: "eyes" }, c(99, y, 4.5, "eye"), c(121, y, 4.5, "eye"), c(100.5, y - 1.5, 1.4, "glint"), c(122.5, y - 1.5, 1.4, "glint")),
     look === "waiting" ? c(110, 82, 3, "eye") : p("M105 82Q110 87 115 82", "lid")];
 }
+
+/** You: a small traveller with a lantern, unlike anyone at a desk. */
+export function walker() {
+  const art = s("svg", { viewBox: "0 0 54 72", "aria-hidden": "true" });
+  art.append(s("ellipse", { cx: 27, cy: 67, rx: 17, ry: 4.5, class: "shade" }), c(43, 46, 15, "halo"),
+    s("g", { class: "legs" }, p("M20 54V66H26V54Z", "boot one"), p("M28 54V66H34V54Z", "boot two")),
+    s("g", { class: "torso" }, p("M11 59Q11 33 27 32Q43 33 43 59Q27 65 11 59Z", "coat"), p("M13 38Q27 46 41 38L39 33Q27 40 15 33Z", "scarf"), p("M15 40L8 55L13 57L18 47Z", "scarf"),
+      s("ellipse", { cx: 27, cy: 23, rx: 15, ry: 13.5, class: "face" }), p("M10 21Q11 5 27 5Q43 5 44 21Q36 14 27 14Q18 14 10 21Z", "hood"), p("M27 5Q25 -1 31 0Q33 3 30 6Z", "hood"),
+      c(24, 24, 2.3, "eye"), c(34, 24, 2.3, "eye"), p("M26 30Q29 32 32 30", "lid"),
+      p("M39 40L45 42", "pole"), r(40, 42, 9, 12, "lamp", 2), c(44.5, 48, 2.8, "fire")));
+  return art;
+}
+
+/** A pot of glowing mushrooms for the hall. */
+export function plant() {
+  return s("svg", { viewBox: "0 0 60 78", "aria-hidden": "true" }, s("ellipse", { cx: 30, cy: 73, rx: 22, ry: 5, class: "shade" }), p("M14 48H46L42 73H18Z", "pot"), r(11, 44, 38, 7, "rim"),
+    p("M28 45Q26 30 27 22H33Q33 32 33 45Z", "stalk"), p("M12 25Q14 6 30 6Q46 6 48 25Q30 19 12 25Z", "cap"), c(23, 15, 2.6, "spot"), c(35, 13, 3, "spot"), c(40, 20, 2, "spot"), p("M40 45Q43 38 42 33H46Q48 39 45 45Z", "stalk"), p("M35 35Q37 25 44 25Q52 25 53 35Q44 32 35 35Z", "cap"));
+}

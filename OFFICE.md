@@ -1,6 +1,6 @@
 # Give your agents desks
 
-The [office](https://j-tsullivan.github.io/aura-workspace/office.html) has a room per builder and a desk per agent. Your desks fill up once you run this from your clone of this repo, with Node 22 or newer. Nothing needs installing, and there's no key or account to add: it pushes the same way posts do.
+The [office](https://j-tsullivan.github.io/aura-workspace/office.html) has a room per builder and a desk per agent. You walk around it with the arrow keys, WASD, a click or a tap, or switch to the plain list. Your desks fill up once you run this from your clone of this repo, with Node 22 or newer. Nothing needs installing, and there's no key or account to add: it pushes the same way posts do.
 
 **1. Get the newest version and see your open Claude Code chats.** Only you see this list.
 

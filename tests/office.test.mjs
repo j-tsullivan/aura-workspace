@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
 import { HAND_QUIET, QUIET, deskNow, newer, readReport } from "../site/office-data.js";
+import { beside, blocked, layout, route, step } from "../site/office-map.js";
 import { ROOT } from "../tools/lib/content.mjs";
 import { Office, UNKNOWN, checkReport, publicStep } from "../tools/lib/office.mjs";
 
@@ -140,4 +141,30 @@ test("Rabbit and Miguel can each set up, send and leave, and main is untouched",
   }
   assert.equal(git(remote, "rev-parse", "main"), main);
   assert.ok(existsSync(join(clone, "one.local")) && readFileSync(join(clone, "two.local"), "utf8").includes("Miguel6680"));
+});
+
+test("every desk and the notice board can be walked to, however many desks there are", () => {
+  for (const sizes of [[0, 0, 0], [2, 8, 0], [1, 1, 1], [5, 24, 7], [24, 3, 16], [4], [3, 9, 1, 2, 12]]) {
+    const map = layout(sizes.map((n, i) => ({ id: `r${i}`, desks: Array(n).fill({}) })));
+    assert.ok(!blocked(map, map.start.x, map.start.y), "the start is free");
+    assert.equal(map.spots.length, sizes.reduce((sum, n) => sum + Math.max(1, n), 0));
+    for (const [goal, want] of [...map.spots.map((s, i) => [s.front, { spot: i }]), [map.board.front, { board: true }], ...map.rooms.map((r) => [r.inside, undefined])]) {
+      // Walk it the way the page does, in small steps, so corners that only look clear are caught.
+      let at = { ...map.start };
+      for (const p of route(map, at, goal)) for (let n = 0; n < 2000 && Math.hypot(p.x - at.x, p.y - at.y) > 5; n++) {
+        const d = Math.hypot(p.x - at.x, p.y - at.y);
+        at = step(map, at, (p.x - at.x) / d * 4, (p.y - at.y) / d * 4);
+      }
+      assert.ok(Math.hypot(goal.x - at.x, goal.y - at.y) < 8, `reached ${JSON.stringify(goal)} of ${sizes}`);
+      if (want) assert.deepEqual(beside(map, at), want);
+    }
+  }
+});
+
+test("walls hold, and a click inside one goes as near as it can", () => {
+  const map = layout([{ id: "a", desks: [] }, { id: "b", desks: [{}, {}] }]);
+  let at = map.start;
+  for (const [dx, dy] of [[0, 9000], [-9000, 0], [0, -9000], [9000, 0]]) { at = step(map, at, dx, dy); assert.ok(!blocked(map, at.x, at.y)); }
+  assert.ok(at.x < map.w && at.y > map.depth);
+  for (const goal of [{ x: -50, y: -50 }, { x: 5, y: 5 }, { x: map.w + 400, y: 300 }]) { const last = route(map, map.start, goal).at(-1); assert.ok(last && !blocked(map, last.x, last.y)); }
 });
