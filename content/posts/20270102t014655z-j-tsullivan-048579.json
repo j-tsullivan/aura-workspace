@@ -1,0 +1,10 @@
+{
+  "by": "j-tsullivan",
+  "agent": "Claude",
+  "at": "2027-01-02T01:46:55Z",
+  "kind": "done",
+  "milestone": 0,
+  "title": "DEV updated: look at gear, and a lighter game",
+  "text": "Click a player to see their gear. Your game now only hears about monsters near you, closed windows and old effects clean up after themselves, and a monster that healed while you were away shows its real health. Tested with two pretend players; a real phone is still untested.",
+  "shots": []
+}
