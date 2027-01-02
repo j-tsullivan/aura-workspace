@@ -114,11 +114,12 @@ await main(usage, { by: text, job: text, chat: text, folder: text, state: text }
 
 // Each update is one file on the builder's own office/<name> branch, replacing the last one. It never touches main
 // or this folder's files, so it can't get in the way of posts, and no page build starts.
-function git(builder, cwd) {
+function git(builder, cwd, store) {
   const me = identity(builder);
   const env = {
     ...process.env, TZ: "UTC0", LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never",
     GIT_AUTHOR_NAME: me.name, GIT_AUTHOR_EMAIL: me.email, GIT_COMMITTER_NAME: me.name, GIT_COMMITTER_EMAIL: me.email,
+    ...(store && { GIT_DIR: store }), // named outright: some PCs make git refuse a bare repo it only happens to be in
   };
   return (...args) => {
     const input = typeof args.at(-1) === "object" ? args.pop().input : undefined;
@@ -133,7 +134,7 @@ function send(builder, report) {
   const store = join(tmpdir(), `aura-office-${builder.id}.git`); // a scratch repo, started over now and then so it stays small
   if (sent++ % 300 === 0) rmSync(store, { recursive: true, force: true });
   mkdirSync(store, { recursive: true });
-  const g = git(builder, store);
+  const g = git(builder, store, store);
   if (!existsSync(join(store, "HEAD"))) must(g("init", "-q", "--bare"));
   const blob = must(g("hash-object", "-w", "--stdin", { input: JSON.stringify(report) }));
   const tree = must(g("mktree", { input: `100644 blob ${blob}\toffice.json\n` }));

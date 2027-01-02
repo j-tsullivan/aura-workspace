@@ -120,7 +120,7 @@ test("Rabbit and Miguel can each set up, send and leave, and main is untouched",
 
   for (const [by, file] of [["j-tsullivan", "one.local"], ["Miguel6680", "two.local"]]) {
     const run = (...a) => {
-      const r = spawnSync(process.execPath, [join(clone, "tools/office.mjs"), ...a], { encoding: "utf8", env: { ...process.env, CLAUDE_CONFIG_DIR: home, AURA_OFFICE_CONFIG: join(clone, file), TEMP: temp, TMP: temp, TMPDIR: temp } });
+      const r = spawnSync(process.execPath, [join(clone, "tools/office.mjs"), ...a], { encoding: "utf8", env: { ...process.env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "safe.bareRepository", GIT_CONFIG_VALUE_0: "explicit", CLAUDE_CONFIG_DIR: home, AURA_OFFICE_CONFIG: join(clone, file), TEMP: temp, TMP: temp, TMPDIR: temp } });
       return { code: r.status, out: r.stdout + r.stderr };
     };
     const ok = (...a) => { const r = run(...a); assert.equal(r.code, 0, r.out); return r.out; };
